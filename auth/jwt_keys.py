@@ -29,8 +29,8 @@ import jwt.algorithms
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from core.config import settings
-from core.secrets import reveal
+from auth.config import settings
+from auth.secrets import reveal
 
 logger = logging.getLogger("lkm.auth.jwt_keys")
 

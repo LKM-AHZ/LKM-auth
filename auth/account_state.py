@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from auth.models import User
-from core.db.base import now_iso
+from auth.db.base import now_iso
 
 
 def lock_is_active(user: User) -> bool:

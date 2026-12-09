@@ -19,8 +19,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from auth import jwt_keys
-from core.config import settings
-from core.secrets import reveal
+from auth.config import settings
+from auth.secrets import reveal
 
 _ph = PasswordHasher()
 PASSWORD_MAX_LENGTH = 1024

@@ -7,9 +7,9 @@ import httpx
 
 from auth.errors import AuthErr
 from auth.providers.oauth import OAuthUserInfo, register_provider
-from core.config import settings
-from core.err import BizError
-from core.secrets import reveal
+from auth.config import settings
+from auth.err import BizError
+from auth.secrets import reveal
 
 logger = logging.getLogger(__name__)
 

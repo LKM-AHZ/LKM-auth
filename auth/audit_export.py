@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import AuditLog
-from core.clickhouse import (
+from auth.clickhouse import (
     ClickHouseClient,
     fetch_watermark,
     to_ch_datetime,

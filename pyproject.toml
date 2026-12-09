@@ -1,13 +1,11 @@
 [project]
 name = "lkm-auth"
 version = "0.1.0"
-description = "LKM 认证服务（独立 ASGI 进程）"
+description = "LKM 认证服务"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.13"
-# 依赖集 = core 底座所需 + auth 域专有。
-# **不含**业务侧重依赖（libreoffice/poppler 由系统层装、prefect 仅业务 worker 用），
-# 使 auth 镜像显著小于 service 镜像。
+# 依赖集 = 认证域所需的全部运行时依赖（core 底座已并入 auth/，不再有独立 core 包）。
 dependencies = [
     "pydantic[email]>=2.13.4",
     "fastapi[standard]>=0.139.2",
@@ -56,9 +54,9 @@ line-length = 88
 target-version = "py313"
 extend-exclude = ["alembic"]
 
-# core 是本仓自带的一等包（与 LKM-service 的副本逐字一致，由 check_core_drift.py 校验）。
+# auth 是本仓唯一的一等包（原 core/ 底座已并入 auth/）。
 [tool.ruff.lint.isort]
-known-first-party = ["core", "auth"]
+known-first-party = ["auth"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "UP", "B", "RUF", "SIM", "ASYNC", "PERF", "ANN"]
@@ -75,13 +73,35 @@ quote-style = "double"
 [tool.ty.environment]
 python-version = "3.13"
 
-# 架构边界门禁：core 不得依赖 auth（core 是公共底座，不认识认证域）。
+# 架构边界门禁（原「core 不依赖 auth」契约随 core/ 并入 auth/ 而失效）。
+# 底座模块（config / err / secrets / contracts / metrics 等）不得反向依赖业务层：
+# 业务层 = 路由（router*）、服务（service*）、仓储与 HTTP 面（main / admin_* / deps 等）。
+# 这条契约守住「底座不认识认证业务」的单向依赖，防止重构时把业务逻辑沉进底座。
 [[tool.importlinter.contracts]]
-name = "边界: core 不依赖 auth"
+name = "边界: 底座不依赖业务层"
 type = "forbidden"
-source_modules = ["core"]
-forbidden_modules = ["auth"]
+source_modules = [
+    "auth.config",
+    "auth.err",
+    "auth.secrets",
+    "auth.contracts",
+    "auth.metrics",
+    "auth.db",
+    "auth.bus",
+    "auth.storage",
+    "auth.ports",
+    "auth.flows",
+]
+forbidden_modules = [
+    "auth.main",
+    "auth.deps",
+    "auth.router",
+    "auth.admin_router",
+    "auth.service",
+    "auth.repository",
+    "auth.models",
+]
 allow_indirect_imports = "false"
 
 [tool.importlinter]
-root_packages = ["core", "auth"]
+root_packages = ["auth"]

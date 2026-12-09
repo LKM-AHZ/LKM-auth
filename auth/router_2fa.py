@@ -43,11 +43,11 @@ from auth.schemas import (
 )
 from auth.service_auth import issue_session_tokens
 from auth.service_verify import check_code_rate_limit
-from core.common import ApiResp
-from core.db.base import expires_at, now_iso
-from core.db.repo import consume_once, get_or_raise
-from core.err import BizError, respond
-from core.ports.authz import RequireLevel
+from auth.common import ApiResp
+from auth.db.base import expires_at, now_iso
+from auth.db.repo import consume_once, get_or_raise
+from auth.err import BizError, respond
+from auth.ports.authz import RequireLevel
 
 router = APIRouter(prefix="/auth/2fa", tags=["auth-2fa"])
 

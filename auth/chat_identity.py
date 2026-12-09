@@ -18,7 +18,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import ChatBan, Profile, TinodeLink, User
-from core.db.base import now_iso
+from auth.db.base import now_iso
 
 SEARCH_LIMIT_MAX = 50
 

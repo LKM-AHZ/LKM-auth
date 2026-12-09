@@ -26,8 +26,8 @@ import time
 import uuid
 from typing import Any
 
-from core.cache import jitter_ttl
-from core.redis import get_redis
+from auth.cache import jitter_ttl
+from auth.redis import get_redis
 
 logger = logging.getLogger("lkm.auth.token_revocation")
 

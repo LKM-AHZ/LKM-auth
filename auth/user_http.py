@@ -30,14 +30,14 @@ from urllib.parse import quote
 import httpx
 
 from auth.circuit_breaker import auth_http_breaker
-from core.config import settings
-from core.contracts import (
+from auth.config import settings
+from auth.contracts import (
     USER_SNAPSHOT_FIELDS,
     USER_SNAPSHOT_OPTIONAL_DEFAULTS,
     USER_SNAPSHOT_OPTIONAL_FIELDS,
 )
-from core.err import AuthErr, BizError, CommonErr
-from core.secrets import reveal
+from auth.err import AuthErr, BizError, CommonErr
+from auth.secrets import reveal
 
 _SNAP_FIELDS: tuple[str, ...] = USER_SNAPSHOT_FIELDS
 _SNAP_OPTIONAL_FIELDS: tuple[str, ...] = USER_SNAPSHOT_OPTIONAL_FIELDS

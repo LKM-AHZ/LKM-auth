@@ -17,8 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth import service_open
 from auth.db.session import get_auth_session
 from auth.deps import get_current_user
-from core.contracts import CurrentUser
-from core.err import BizError, CommonErr
+from auth.contracts import CurrentUser
+from auth.err import BizError, CommonErr
 
 router = APIRouter(prefix="/develop", tags=["develop"])
 

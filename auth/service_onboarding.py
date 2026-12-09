@@ -10,7 +10,7 @@ from typing import Any
 from auth.models import OnboardingProgress
 from auth.repository import OnboardingProgressRepository
 from auth.schemas import OnboardingState
-from core.db.repository import DbSession
+from auth.db.repository import DbSession
 
 ONBOARDING_LAST_STEP = 4
 

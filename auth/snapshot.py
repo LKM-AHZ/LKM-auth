@@ -46,21 +46,21 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-import core.bloom as bloom
-import core.singleflight as singleflight
-import core.user_cache as user_cache
+import auth.bloom as bloom
+import auth.singleflight as singleflight
+import auth.user_cache as user_cache
 from auth import user_http
 from auth.models import Profile, User
-from core.config import settings
-from core.contracts import (
+from auth.config import settings
+from auth.contracts import (
     USER_SNAPSHOT_FIELDS,
     USER_SNAPSHOT_OPTIONAL_DEFAULTS,
     USER_SNAPSHOT_OPTIONAL_FIELDS,
     UserManagementItem,
     UserSnapshot,
 )
-from core.contracts import profile_info_from_snap as profile_info_from_snap
-from core.metrics import user_snap_singleflight_total
+from auth.contracts import profile_info_from_snap as profile_info_from_snap
+from auth.metrics import user_snap_singleflight_total
 
 logger = logging.getLogger("lkm.auth.snapshot")
 

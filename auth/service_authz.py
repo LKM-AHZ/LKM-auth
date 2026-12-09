@@ -28,9 +28,9 @@ from auth.repository import (
     UserRepository,
     UserRoleRepository,
 )
-from core.db.repository import DbSession
-from core.err import BizError, CommonErr
-from core.rbac_roles import (
+from auth.db.repository import DbSession
+from auth.err import BizError, CommonErr
+from auth.rbac_roles import (
     SSD_CONSTRAINTS,
     activated_roles,
     authorized_roles,

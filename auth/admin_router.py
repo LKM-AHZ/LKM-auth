@@ -63,12 +63,12 @@ from auth.service_authz import authorize_user
 from auth.service_roles import list_user_roles, list_users_for_role, set_user_role
 from auth.service_verify import check_code_rate_limit
 from auth.token_revocation import block_payload_jti, is_jti_blocked
-from core.client_ip import client_ip
-from core.config import settings
-from core.db.base import now_iso
-from core.db.repo import consume_once, get_or_raise
-from core.err import BizError, CommonErr, resp_json
-from core.rbac_roles import (
+from auth.client_ip import client_ip
+from auth.config import settings
+from auth.db.base import now_iso
+from auth.db.repo import consume_once, get_or_raise
+from auth.err import BizError, CommonErr, resp_json
+from auth.rbac_roles import (
     KNOWN_ROLES,
     SSD_CONSTRAINTS,
     activated_roles,

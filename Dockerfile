@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# AUTH 独立镜像：认证域 + core 底座。
+# AUTH 独立镜像：认证域（auth/ 已含原 core 底座，本仓不再有独立 core/ 包）。
 #
 # **跨仓库只走网络，不走 import**：本镜像不含业务侧 app/，也不 import 它；
 # 反向亦然——service 镜像不含 auth/。两进程只经 /auth/internal/* 通信。
@@ -28,9 +28,8 @@ COPY --from=builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH="/app"
 
-# auth 域源码 + core 底座（core 与 LKM-service 的副本逐字一致，由 scripts/check_core_drift.py 校验）
+# auth 域源码（已含原 core 底座：ORM/会话/消息总线/存储/端口等基建）
 COPY auth/ /app/auth/
-COPY core/ /app/core/
 COPY alembic/ /app/alembic/
 COPY alembic.auth.ini /app/alembic.auth.ini
 COPY scripts/ /app/scripts/

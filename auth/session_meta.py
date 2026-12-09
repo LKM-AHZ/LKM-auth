@@ -20,7 +20,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from starlette.responses import Response
 
-from core.client_ip import client_ip
+from auth.client_ip import client_ip
 
 # 与桌面 SnAuthDevice.platform 同一编码；0 表示未知。
 PLATFORM_UNKNOWN = 0

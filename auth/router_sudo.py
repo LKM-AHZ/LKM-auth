@@ -20,12 +20,12 @@ from auth.deps import _parse_bearer, get_current_user, parse_access_claims
 from auth.models import AuthChallenge, User
 from auth.security import verifypwd
 from auth.service_2fa import get_enabled_totp, verify_user_totp
-from core.client_ip import client_ip
-from core.config import settings
-from core.contracts import CurrentUser
-from core.db.base import now_iso
-from core.err import BizError, CommonErr
-from core.throttle import check_password_login_rate_limit
+from auth.client_ip import client_ip
+from auth.config import settings
+from auth.contracts import CurrentUser
+from auth.db.base import now_iso
+from auth.err import BizError, CommonErr
+from auth.throttle import check_password_login_rate_limit
 
 router = APIRouter(prefix="/stargate/auth", tags=["auth-sudo"])
 

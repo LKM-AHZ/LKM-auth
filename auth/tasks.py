@@ -26,7 +26,7 @@ import logging
 import uuid
 from typing import Any
 
-from core.messaging import (
+from auth.messaging import (
     RKEY_ANALYTICS,
     RKEY_AUDIT_LOGIN_FAIL,
     RKEY_AUDIT_PERMISSION_CHANGE,
@@ -40,7 +40,7 @@ from core.messaging import (
     SUB_SEND,
     SUB_USER_INVALIDATE,
 )
-from core.task_registry import register_cron_job, register_task
+from auth.task_registry import register_cron_job, register_task
 
 logger = logging.getLogger("lkm.auth.tasks")
 
@@ -71,7 +71,7 @@ async def invalidate_user_snap(user_id: uuid.UUID) -> None:
     其异常被吞（仅记日志）先保证在线失效/worker 成功不因 ETL 故障受影响，漏刷新由周期
     对账 reconcile 兜底。
     """
-    from core import user_cache
+    from auth import user_cache
 
     await user_cache.invalidate_user_snap(user_id)
     try:
@@ -95,7 +95,7 @@ async def record_audit_event(
     参数形状与事件 payload 的 ``args`` 一一对应（worker 按名展开调用）。本任务只读取、
     不落库，天然幂等：重复投递只是把计数多记一次（计数器语义即可观测性，非账目）。
     """
-    from core.metrics import audit_events_total
+    from auth.metrics import audit_events_total
 
     known = {RKEY_AUDIT_LOGIN_FAIL, RKEY_AUDIT_PERMISSION_CHANGE}
     if action not in known:
@@ -129,9 +129,9 @@ async def _trigger_prefect_flow(deployment: str, parameters: dict[str, Any]) -> 
     try:
         import os
 
-        from core import tracing
-        from core.config import settings
-        from core.secrets import reveal
+        from auth import tracing
+        from auth.config import settings
+        from auth.secrets import reveal
 
         # 显式赋值而非 setdefault：Settings 是这两个值的唯一事实源，进程环境里残留的旧
         # PREFECT_API_* 若优先命中，会悄悄把触发打到错误的 deployment/项目上，而运维以为
@@ -168,7 +168,7 @@ async def reconcile_user_dim() -> None:
     Prefect 开启且触发成功 → 由 flow 执行；否则（默认关 / 触发失败）回落直调，保持
     既有 crash-safety 语义不因编排层故障而丢跑。
     """
-    from core.config import settings
+    from auth.config import settings
 
     if settings.prefect_enabled and await _trigger_prefect_flow(
         settings.prefect_deployment, {"mode": "reconcile"}
@@ -188,7 +188,7 @@ async def export_analytics_clickhouse() -> None:
     否则回落直调纯体层 ``core.flows.analytics_body.run_analytics_export``——该模块**不 import
     prefect**，故默认关/触发失败路径零 Prefect 依赖。CH 未启用时两头都是 no-op，不报错。
     """
-    from core.config import settings
+    from auth.config import settings
 
     if (
         settings.prefect_enabled
@@ -197,7 +197,7 @@ async def export_analytics_clickhouse() -> None:
     ):
         return
 
-    from core.flows.analytics_body import run_analytics_export
+    from auth.flows.analytics_body import run_analytics_export
 
     await run_analytics_export()
 
@@ -209,7 +209,7 @@ async def run_ops_daily() -> None:
     否则回落直调纯体层 ``core.flows.ops_daily_body.collect_daily_report``——该模块**不 import
     prefect**，故默认关/触发失败路径零 Prefect 依赖。
     """
-    from core.config import settings
+    from auth.config import settings
 
     if (
         settings.prefect_enabled
@@ -220,7 +220,7 @@ async def run_ops_daily() -> None:
     ):
         return
 
-    from core.flows.ops_daily_body import collect_daily_report
+    from auth.flows.ops_daily_body import collect_daily_report
 
     await collect_daily_report(days=1)
 
@@ -245,7 +245,7 @@ async def purge_revoked_access_tokens() -> None:
     """
     from auth.db.session import new_auth_session
     from auth.repository import RevokedAccessTokenRepository
-    from core.db.base import now_iso
+    from auth.db.base import now_iso
 
     async with await new_auth_session() as db:
         removed = await RevokedAccessTokenRepository(db).purge_expired(now=now_iso())

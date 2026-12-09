@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.err import AuthErr, BizError
+from auth.err import AuthErr, BizError
 
 ACTIVE = "active"
 PENDING = "pending"

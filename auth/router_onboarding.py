@@ -20,9 +20,9 @@ from auth.service_onboarding import (
     mark_onboarding_skipped,
     set_onboarding_step,
 )
-from core.common import ApiResp
-from core.config import settings
-from core.err import BizError, CommonErr, respond
+from auth.common import ApiResp
+from auth.config import settings
+from auth.err import BizError, CommonErr, respond
 
 router = APIRouter(prefix="/auth/onboarding", tags=["auth"])
 

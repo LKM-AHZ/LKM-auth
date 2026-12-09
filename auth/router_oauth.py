@@ -17,9 +17,9 @@ from auth.schemas import (
     OAuthRedirectResponse,
 )
 from auth.service_verify import check_code_rate_limit
-from core.client_ip import client_ip
-from core.common import ApiResp
-from core.err import BizError, respond
+from auth.client_ip import client_ip
+from auth.common import ApiResp
+from auth.err import BizError, respond
 
 router = APIRouter(prefix="/auth/oauth", tags=["oauth"])
 

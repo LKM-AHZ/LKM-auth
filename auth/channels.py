@@ -22,7 +22,7 @@ from auth.service_verify import (
     create_email_verification,
     create_phone_verification,
 )
-from core.err import BizError, CommonErr
+from auth.err import BizError, CommonErr
 
 
 class CodeSender(Protocol):

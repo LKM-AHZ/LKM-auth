@@ -51,8 +51,8 @@ from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import Profile, User
-from core.db.base import now_iso
-from core.db.user_dim import UserDim
+from auth.db.base import now_iso
+from auth.db.user_dim import UserDim
 
 logger = logging.getLogger("lkm.auth.user_dim_sync")
 
@@ -227,7 +227,7 @@ async def _open_session_pair() -> SessionPair:
     返回 ``(auth 源会话, 业务目标会话)``——两库物理分离，绝不合一。
     """
     from auth.db.session import new_auth_session
-    from core.db.session import new_worker_session as new_session
+    from auth.db.session import new_worker_session as new_session
 
     source = await new_auth_session()
     try:
@@ -269,7 +269,7 @@ async def reconcile_user_dim_periodic() -> int:
     - 自开 auth+业务会话对 + commit/rollback/close，天然离线，不放任何在线请求热路径。
     - 命令数 = reconcile_user_dim_incremental 的 4 条常数（另有 Redis SET/DEL，非 DB）。
     """
-    from core.redis import get_redis as _get_redis
+    from auth.redis import get_redis as _get_redis
 
     redis = await _get_redis(_RECONCILE_LOCK)
     token: str | None = None

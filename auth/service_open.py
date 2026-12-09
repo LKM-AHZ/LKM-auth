@@ -27,9 +27,9 @@ from auth import session_meta
 from auth.models import AuthChallenge, RefreshToken, User
 from auth.models_oauth import OAuthAuthCode, OAuthClient, OAuthGrant
 from auth.service_auth import issue_session_tokens
-from core.config import settings
-from core.db.base import now_iso
-from core.err import BizError, CommonErr
+from auth.config import settings
+from auth.db.base import now_iso
+from auth.err import BizError, CommonErr
 
 _CODE_TTL = datetime.timedelta(minutes=settings.oauth_code_ttl_minutes)
 _SUDO_TTL = datetime.timedelta(minutes=settings.oauth_sudo_ttl_minutes)

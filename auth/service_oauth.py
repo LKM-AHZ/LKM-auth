@@ -34,10 +34,10 @@ from auth.service_auth import (
     log_audit,
     upgrade_to_normal,
 )
-from core.db.base import expires_at, now_iso
-from core.db.repo import consume_once, get_or_raise
-from core.db.repository import DbSession
-from core.err import BizError
+from auth.db.base import expires_at, now_iso
+from auth.db.repo import consume_once, get_or_raise
+from auth.db.repository import DbSession
+from auth.err import BizError
 
 _LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 _CHALLENGE_RE = re.compile(r"^[0-9a-f]{64}$")

@@ -45,11 +45,11 @@ from auth.service_verify import (
     create_email_verification,
     create_phone_verification,
 )
-from core import jobs
-from core.client_ip import client_ip
-from core.common import ApiResp
-from core.config import settings
-from core.err import respond
+from auth import jobs
+from auth.client_ip import client_ip
+from auth.common import ApiResp
+from auth.config import settings
+from auth.err import respond
 
 router = APIRouter(prefix="/auth/recover", tags=["auth-recovery"])
 

@@ -27,10 +27,10 @@ from auth.service_auth import (
     verify_magic_link,
 )
 from auth.service_verify import check_code_rate_limit
-from core.db.base import expires_at, now_iso
-from core.db.repo import consume_once, get_or_raise
-from core.db.repository import DbSession
-from core.err import BizError, CommonErr
+from auth.db.base import expires_at, now_iso
+from auth.db.repo import consume_once, get_or_raise
+from auth.db.repository import DbSession
+from auth.err import BizError, CommonErr
 
 
 async def find_user_by_contact(db: DbSession, field: str, value: str) -> User:

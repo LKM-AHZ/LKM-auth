@@ -35,10 +35,10 @@ from auth.schemas import (
     MessageResponse,
 )
 from auth.service_verify import check_code_rate_limit
-from core.client_ip import client_ip
-from core.common import ApiResp
-from core.config import settings
-from core.err import respond
+from auth.client_ip import client_ip
+from auth.common import ApiResp
+from auth.config import settings
+from auth.err import respond
 
 router = APIRouter(prefix="/auth/challenge", tags=["auth-challenge"])
 

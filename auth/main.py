@@ -48,15 +48,15 @@ from auth import (
 from auth.db.init import init_auth_db
 from auth.db.session import dispose_auth_engine
 from auth.service_passkey import cleanup_expired_challenges
-from core import logging as app_logging
-from core import metrics_relay
-from core import redis as redis_client
-from core.apm import init_sentry
-from core.config import settings
-from core.db.session import dispose_engine
-from core.err import BizError, map_err, resp_json
-from core.middleware import install_security_middleware
-from core.tracing import setup_tracing, shutdown_tracing
+from auth import logging as app_logging
+from auth import metrics_relay
+from auth import redis as redis_client
+from auth.apm import init_sentry
+from auth.config import settings
+from auth.db.session import dispose_engine
+from auth.err import BizError, map_err, resp_json
+from auth.middleware import install_security_middleware
+from auth.tracing import setup_tracing, shutdown_tracing
 
 logger = logging.getLogger(__name__)
 

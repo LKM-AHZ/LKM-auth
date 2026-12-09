@@ -18,7 +18,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import RefreshToken
-from core.config import settings
+from auth.config import settings
 
 #: 最近一次使用距今多近算「在线」。桌面每 5 分钟刷新一次令牌，默认 10 分钟留出抖动余量。
 _ONLINE_WINDOW = datetime.timedelta(minutes=settings.online_window_minutes)

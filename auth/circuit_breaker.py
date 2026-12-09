@@ -17,7 +17,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from core.config import settings
+from auth.config import settings
 
 _CLOSED = "closed"
 _OPEN = "open"

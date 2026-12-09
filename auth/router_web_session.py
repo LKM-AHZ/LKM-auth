@@ -30,8 +30,8 @@ from auth.web_session import (
     decode_web_session,
     set_web_session_cookie,
 )
-from core.contracts import CurrentUser
-from core.err import BizError, CommonErr
+from auth.contracts import CurrentUser
+from auth.err import BizError, CommonErr
 
 router = APIRouter(prefix="/stargate/auth", tags=["auth-web-session"])
 

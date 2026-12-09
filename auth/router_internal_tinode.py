@@ -34,9 +34,9 @@ from auth.chat_identity import get_active_ban
 from auth.db.session import get_auth_session
 from auth.deps import _resolve_current_user
 from auth.models import Profile, TinodeLink, User
-from core.config import settings
-from core.err import BizError, CommonErr
-from core.secrets import reveal
+from auth.config import settings
+from auth.err import BizError, CommonErr
+from auth.secrets import reveal
 
 router = APIRouter(prefix="/auth/internal/tinode", tags=["auth-internal"])
 

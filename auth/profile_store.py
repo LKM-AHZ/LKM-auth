@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import Profile, User
-from core.db.base import now_iso
+from auth.db.base import now_iso
 
 
 async def set_active_badge(

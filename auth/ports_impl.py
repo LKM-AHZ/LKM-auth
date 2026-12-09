@@ -550,7 +550,7 @@ class _OAuthStoreImpl:
 
 def bind_all() -> None:
     """把全部 auth 侧端口实现绑定进 core.ports（幂等）。"""
-    from core import ports
+    from auth import ports
 
     ports.install("authz", _AuthzImpl())
     ports.install("snapshot", _SnapshotImpl())

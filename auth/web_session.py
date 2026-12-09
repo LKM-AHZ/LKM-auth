@@ -26,7 +26,7 @@ import jwt
 from fastapi import Response
 
 from auth import jwt_keys
-from core.config import settings
+from auth.config import settings
 
 WEB_SESSION_COOKIE = "lkm_web_session"
 WEB_SESSION_AUD = "lkm:web"

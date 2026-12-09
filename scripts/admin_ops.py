@@ -21,10 +21,10 @@ from auth.db.session import dispose_auth_engine, new_auth_session
 from auth.entities import TOTP, Profile, RecoveryCode, RefreshToken, User
 from auth.schemas import Password
 from auth.seams import hashpwd
-from core import bloom
-from core.config import settings
-from core.db.base import now_iso
-from core.secrets import reveal
+from auth import bloom
+from auth.config import settings
+from auth.db.base import now_iso
+from auth.secrets import reveal
 
 _PASSWORD_ADAPTER: TypeAdapter[str] = TypeAdapter(Password)
 

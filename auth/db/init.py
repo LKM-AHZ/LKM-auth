@@ -22,9 +22,9 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from core.config import settings
-from core.db.migration_lock import acquire_migration_lock, release_migration_lock
-from core.db.shared_objects import ensure_shared_objects
+from auth.config import settings
+from auth.db.migration_lock import acquire_migration_lock, release_migration_lock
+from auth.db.shared_objects import ensure_shared_objects
 
 logger = logging.getLogger("lkm.init_db")
 

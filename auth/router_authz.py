@@ -48,8 +48,8 @@ from auth.service_verify import (
     create_email_verification,
     create_phone_verification,
 )
-from core.config import settings
-from core.err import BizError, CommonErr
+from auth.config import settings
+from auth.err import BizError, CommonErr
 
 router = APIRouter(prefix="/auth/internal", tags=["auth-internal"])
 

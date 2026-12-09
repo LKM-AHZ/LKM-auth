@@ -14,7 +14,7 @@ if REPO_ROOT not in sys.path:
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from core.config import settings
+from auth.config import settings
 
 # Alembic Config object
 config = context.config
@@ -27,7 +27,7 @@ if config.config_file_name is not None:
 # 由 auth 自己的注册钩子导入并 configure（幂等）。
 from auth import register as auth_register
 from auth.db.base import auth_metadata
-from core.db.shared_objects import TIMESCALE_AUTO_INDEXES
+from auth.db.shared_objects import TIMESCALE_AUTO_INDEXES
 
 auth_register.register_models()
 

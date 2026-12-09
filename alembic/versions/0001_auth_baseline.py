@@ -26,7 +26,7 @@ from collections.abc import Sequence
 from alembic import op
 from auth.db.base import auth_metadata
 from auth.register import register_models
-from core.db.shared_objects import UUID7_FUNCTION_SQL
+from auth.db.shared_objects import UUID7_FUNCTION_SQL
 
 # revision identifiers, used by Alembic.
 revision: str = "0001_auth_baseline"

@@ -25,8 +25,8 @@ from auth.deps import get_current_user, require_device_id
 from auth.models import AuthQrSession, User
 from auth.schemas import QrCreate
 from auth.service_auth import issue_session_tokens
-from core.contracts import CurrentUser
-from core.err import BizError, CommonErr
+from auth.contracts import CurrentUser
+from auth.err import BizError, CommonErr
 
 router = APIRouter(prefix="/auth/qr", tags=["auth-qr"])
 

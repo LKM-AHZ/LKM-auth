@@ -28,10 +28,10 @@ from auth.schemas import (
     PasskeyRegistrationOptionsResponse,
 )
 from auth.service_verify import check_code_rate_limit
-from core.client_ip import client_ip
-from core.common import ApiResp
-from core.err import respond
-from core.ports.authz import RequireLevel
+from auth.client_ip import client_ip
+from auth.common import ApiResp
+from auth.err import respond
+from auth.ports.authz import RequireLevel
 
 router = APIRouter(prefix="/auth/passkey", tags=["auth-passkey"])
 

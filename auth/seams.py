@@ -59,7 +59,7 @@ from auth.user_dim_sync import (
     reconcile_user_dim_periodic,
     sync_dim_for_ids,
 )
-from core.err import BizError, CommonErr
+from auth.err import BizError, CommonErr
 
 __all__ = [
     "ACCESS_TOKEN_MINUTES",

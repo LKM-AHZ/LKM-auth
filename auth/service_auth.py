@@ -52,14 +52,14 @@ from auth.service_verify import (
     consume_email_code,
     consume_phone_code,
 )
-from core import bloom, jobs
-from core.config import settings
-from core.db.base import expires_at, now_iso
-from core.db.repo import consume_once, get_or_raise, isolated_update
-from core.db.repository import DbSession
-from core.err import BizError, CommonErr
-from core.rbac_roles import session_roles_claim
-from core.throttle import check_password_login_rate_limit
+from auth import bloom, jobs
+from auth.config import settings
+from auth.db.base import expires_at, now_iso
+from auth.db.repo import consume_once, get_or_raise, isolated_update
+from auth.db.repository import DbSession
+from auth.err import BizError, CommonErr
+from auth.rbac_roles import session_roles_claim
+from auth.throttle import check_password_login_rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -171,7 +171,7 @@ async def issue_session_tokens(
     role = profile.role if profile else "member"
     if active_roles is not None:
         from auth.repository import UserRoleRepository
-        from core.rbac_roles import activated_roles
+        from auth.rbac_roles import activated_roles
 
         try:
             active_roles = activated_roles(

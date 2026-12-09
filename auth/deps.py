@@ -30,11 +30,11 @@ from auth.service_authz import (
     CAUSE_SESSION_REVOKED,
 )
 from auth.token_revocation import is_jti_blocked, token_version_is_stale
-from core.config import is_test_env
-from core.contracts import CurrentUser
-from core.err import BizError, CommonErr
-from core.ports.authz import _bearer_token, _parse_bearer, assert_mfa_trusted
-from core.rbac_roles import (
+from auth.config import is_test_env
+from auth.contracts import CurrentUser
+from auth.err import BizError, CommonErr
+from auth.ports.authz import _bearer_token, _parse_bearer, assert_mfa_trusted
+from auth.rbac_roles import (
     SSD_CONSTRAINTS,
     activated_roles,
     authorized_roles,

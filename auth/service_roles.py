@@ -7,9 +7,9 @@ from sqlalchemy import or_, select, union, update
 from auth import events
 from auth.models import Profile, User, UserRole
 from auth.repository import UserRoleRepository
-from core.db.repository import DbSession
-from core.err import BizError, CommonErr
-from core.rbac_roles import (
+from auth.db.repository import DbSession
+from auth.err import BizError, CommonErr
+from auth.rbac_roles import (
     KNOWN_ROLES,
     SSD_CONSTRAINTS,
     assigned_roles,

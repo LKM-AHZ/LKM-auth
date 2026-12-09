@@ -18,7 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from auth.db.base import AuthBase
-from core.db.base import UTCDateTime, UUIDPrimaryKeyMixin, now_iso
+from auth.db.base import UTCDateTime, UUIDPrimaryKeyMixin, now_iso
 
 
 class RefreshToken(UUIDPrimaryKeyMixin, AuthBase):

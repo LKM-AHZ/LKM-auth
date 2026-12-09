@@ -33,10 +33,10 @@ from auth.service_2fa import verify_second_factor
 from auth.service_auth import issue_session_tokens, login_code, login_password
 from auth.service_passkey import begin_passkey_factor, verify_passkey_assertion
 from auth.service_verify import check_code_rate_limit
-from core.config import settings
-from core.db.base import now_iso
-from core.db.repository import DbSession
-from core.err import BizError
+from auth.config import settings
+from auth.db.base import now_iso
+from auth.db.repository import DbSession
+from auth.err import BizError
 
 logger = logging.getLogger(__name__)
 

@@ -37,10 +37,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.config import settings
-from core.db.outbox import enqueue_outbox
-from core.db.session import new_session
-from core.messaging import (
+from auth.config import settings
+from auth.db.outbox import enqueue_outbox
+from auth.db.session import new_session
+from auth.messaging import (
     RKEY_AUDIT_LOGIN_FAIL,
     RKEY_AUDIT_PERMISSION_CHANGE,
     RKEY_USER_BANNED,

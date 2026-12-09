@@ -1,22 +1,38 @@
-"""AUTH 独立库 ORM 基座：``AuthBase``/``auth_metadata``（M3.B 真拆库的元数据根）。
+"""AUTH 独立库 ORM 基座：``AuthBase``/``auth_metadata`` + 通用 ORM 基础设施。
 
-背景（M3.B S1）：author 物理拆独立库后，auth 自持表（users/profiles/refresh_tokens
-等 17+ 张，见 auth/models.py）将迁到 auth 专属第二个 PostgreSQL。其 ORM 元数据
-必须与 monolith 的全局 ``Base.metadata`` 分离——否则两库 schema 会互相污染（monolith
-``Base.metadata.create_all``/alembic autogenerate 会把它带到主库）。
+本模块合并了两部分职责（原 ``auth/db/base.py`` 与 ``core/db/base.py``）：
 
-本模块只声明 :class:`AuthBase`（独立的 ``registry``/``metadata`` 根），**不含**任何映射。
-S5 **已执行**：``auth/models.py`` 的 18 张表全部继承 ``AuthBase``，monolith 的
-``Base.metadata`` 不再含 auth 表（``tests/test_init_db.py`` 断言了这一不变量）；auth 元数据
-由 auth 进程独立 ``create_all`` / 第二 alembic 链（``alembic``）持有。
-**不要**把 auth 模型改挂回 monolith 的 ``Base``——那会让两库 schema 重新互相污染。
+**1. AUTH 独立库元数据根（M3.B 真拆库）**
 
-注意：本模块只依赖 SQLAlchemy，不依赖 app 包或 auth 包内任何其他模块，以免形成坏边。
+author 物理拆独立库后，auth 自持表（users/profiles/refresh_tokens 等 17+ 张，见
+auth/models.py）迁到 auth 专属第二个 PostgreSQL。其 ORM 元数据必须与业务库的全局
+``Base.metadata`` 分离——否则两库 schema 会互相污染（业务库 ``Base.metadata.create_all``
+/ alembic autogenerate 会把它带到主库）。
+
+:class:`AuthBase` 只声明独立的 ``registry``/``metadata`` 根，**不含**任何映射。
+``auth/models.py`` 的 18 张表全部继承 ``AuthBase``；auth 元数据由 auth 进程独立
+``create_all`` / 第二 alembic 链（``alembic``）持有。
+**不要**把 auth 模型改挂回业务库的 ``Base``——那会让两库 schema 重新互相污染。
+
+**2. 通用 ORM 基础设施**
+
+:class:`Base` / :class:`UUIDPrimaryKeyMixin` / :class:`SoftDeleteMixin` /
+:class:`UTCDateTime` / :func:`now_iso` / :func:`expires_at`，供 auth 侧的辅助表
+（outbox / event_failure / user_dim 等，见本子包其余模块）与 auth 模型共用。
+
+注意：本模块只依赖 SQLAlchemy，不依赖 auth 包内任何其他业务模块，以免形成坏边。
 """
 
 from __future__ import annotations
 
-from sqlalchemy.orm import DeclarativeBase
+import datetime
+import uuid as _uuid
+from typing import Any
+
+from sqlalchemy import DateTime, TypeDecorator, Uuid, text
+from sqlalchemy.engine import Dialect
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import TypeEngine
 
 
 class AuthBase(DeclarativeBase):
@@ -24,3 +40,88 @@ class AuthBase(DeclarativeBase):
 
 
 auth_metadata = AuthBase.metadata
+
+
+class Base(DeclarativeBase):
+    """通用声明基座（auth 侧辅助表用；auth 自持表须挂 :class:`AuthBase`）。"""
+
+
+def now_iso() -> datetime.datetime:
+    """当前 UTC 时间（timezone-aware），用于默认值与比较。"""
+    return datetime.datetime.now(datetime.UTC)
+
+
+def expires_at(days: float = 0, minutes: float = 0) -> datetime.datetime:
+    """从现在起 days/minutes 后的 UTC 时间（timezone-aware）。"""
+    return datetime.datetime.now(datetime.UTC) + datetime.timedelta(
+        days=days, minutes=minutes
+    )
+
+
+class UTCDateTime(TypeDecorator[datetime.datetime]):
+    """带时区的 UTC 时间列类型。底层使用 DateTime(timezone=True)"""
+
+    impl: TypeEngine[Any] | type[TypeEngine[Any]] = DateTime(timezone=True)
+    cache_ok: bool | None = True
+
+    def process_bind_param(
+        self, value: datetime.datetime | None, dialect: Dialect
+    ) -> datetime.datetime | None:
+        """naive 值一律按 UTC 解释后再落库（与读取侧口径一致）。
+
+        没有这一层时，naive datetime 会被驱动的会话时区解释：实测本机会话时区是
+        Asia/Shanghai 时，绑定 ``2026-01-01 12:00`` 存进去变成 ``04:00:00+00``——
+        静默偏移 8 小时，且读写不对称（写按本地、读按 UTC）。
+        """
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=datetime.UTC)
+        return value
+
+    def process_result_value(
+        self, value: datetime.datetime | None, dialect: Dialect
+    ) -> datetime.datetime | None:
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=datetime.UTC)
+        return value
+
+
+class UUIDPrimaryKeyMixin:
+    """UUID 主键混入（时间有序）。
+
+    主键为 PG 原生 ``uuid`` 类型，默认值由 ``uuid_generate_v7()`` 生成（RFC 9562
+    uuid7：48 位毫秒时间戳 + 12 位亚毫秒，取自 ``clock_timestamp()`` 微秒值的低位，
+    其余 64 位为 ``gen_random_uuid()`` 的随机位）——故既有 ``order_by(id)`` 仍**近似**
+    「按时间先后」。但这不是严格全序，边界有两处：
+
+    1. **同一微秒内**生成的多行（多行 INSERT、高负载）只差随机位，先后由 DB 决定；
+    2. **跨主机**依赖各机时钟同步，NTP 回拨/偏移会直接打乱顺序。
+
+    故 ``order_by(id)`` 的排序粒度到微秒级（非「任意时刻都严格递增」）；需要严格全序时
+    用 ``created_at`` 或序列列，不要拿 ``id`` 做亚微秒粒度的 keyset 分页游标。
+
+    建表侧另两点必须注意：
+
+    1. 函数由 ``init_db`` 建在 **public** schema（``deploy/initdb/`` 同样兜底），故
+       ``server_default`` 必须**显式限定 schema**：测试的 schema-per-test 会把
+       ``search_path`` 覆盖为测试 schema（不含 public），不限定即解析不到函数。
+    2. 函数不存在时 ``CREATE TABLE`` 会立即报错（PG 建表即解析 DEFAULT 表达式），
+       所以建表前必须先建函数——见 ``init_db`` 的扩展/函数装配段。
+    """
+
+    id: Mapped[_uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("public.uuid_generate_v7()")
+    )
+
+
+class SoftDeleteMixin:
+    """软删除混入：``deleted_at`` 非空即视为已删除。
+
+    仅对确有恢复诉求的表混入。查询侧过滤由 Repository 基类按「模型是否真有该列」
+    动态施加，见 ``auth/db/repository.py``。列定义与既有手写列逐字一致
+    （``UTCDateTime`` + nullable，无 default/index），故替换既有手写列为 mixin 时
+    schema 零变更。
+    """
+
+    deleted_at: Mapped[datetime.datetime | None] = mapped_column(
+        UTCDateTime, nullable=True
+    )

@@ -72,13 +72,13 @@ from auth.service_auth import (
 )
 from auth.service_verify import check_code_rate_limit
 from auth.token_revocation import block_payload_jti
-from core import jobs
-from core.client_ip import client_ip
-from core.common import ApiResp
-from core.config import settings
-from core.db.base import now_iso
-from core.err import BizError, CommonErr, respond
-from core.rbac_roles import activated_roles
+from auth import jobs
+from auth.client_ip import client_ip
+from auth.common import ApiResp
+from auth.config import settings
+from auth.db.base import now_iso
+from auth.err import BizError, CommonErr, respond
+from auth.rbac_roles import activated_roles
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

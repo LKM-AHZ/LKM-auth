@@ -28,8 +28,8 @@ from typing import Any
 import jwt
 
 from auth import jwt_keys
-from core.err import BizError, CommonErr
-from core.ports.authz import (
+from auth.err import BizError, CommonErr
+from auth.ports.authz import (
     _ADMIN_AUD,
     ACCESS_TOKEN_MINUTES,
     COOKIE_NAME,

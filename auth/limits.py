@@ -13,7 +13,7 @@ bucket 语义：
   ADMIN_LOGIN_*           —— 后台密码登录：用户名桶 5 次 / 5 分钟、来源 IP 桶 20 次 / 5 分钟
 """
 
-from core.config import settings
+from auth.config import settings
 
 # 验证码发放 / 核验（默认桶）
 CODE_MAX_PER_WINDOW = settings.rate_limit_code_max

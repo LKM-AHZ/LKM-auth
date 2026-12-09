@@ -43,9 +43,9 @@ from auth.service_verify import (
     create_email_verification,
     create_phone_verification,
 )
-from core.common import ApiResp
-from core.db.repo import get_or_raise
-from core.err import BizError, CommonErr, respond
+from auth.common import ApiResp
+from auth.db.repo import get_or_raise
+from auth.err import BizError, CommonErr, respond
 
 router = APIRouter(prefix="/auth/settings", tags=["auth-settings"])
 

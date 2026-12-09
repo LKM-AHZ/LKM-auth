@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.db.session import new_auth_session
 from auth.models import Profile, User
-from core import bloom
+from auth import bloom
 
 _SEED_PASSWORD_SENTINEL = "!seed-only-no-login"
 

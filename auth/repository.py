@@ -47,9 +47,9 @@ from auth.models import (
     UserRole,
 )
 from auth.token_revocation import set_token_version
-from core.db.base import expires_at, now_iso
-from core.db.repository import AsyncRepository, DbSession
-from core.err import ErrCode
+from auth.db.base import expires_at, now_iso
+from auth.db.repository import AsyncRepository, DbSession
+from auth.err import ErrCode
 
 
 def is_integrity_error(exc: BaseException) -> bool:

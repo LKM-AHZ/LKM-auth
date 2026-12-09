@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from core.err import BizError, CommonErr
+from auth.err import BizError, CommonErr
 
 
 @dataclass(frozen=True)

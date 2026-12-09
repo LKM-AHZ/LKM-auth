@@ -19,10 +19,10 @@ from auth.errors import AuthErr
 from auth.models import User
 from auth.repository import RefreshTokenRepository, UserRepository
 from auth.service_auth import log_audit
-from core.config import settings
-from core.db.base import now_iso
-from core.db.repository import DbSession
-from core.err import BizError, CommonErr
+from auth.config import settings
+from auth.db.base import now_iso
+from auth.db.repository import DbSession
+from auth.err import BizError, CommonErr
 
 Decision = Literal["approve", "reject"]
 
