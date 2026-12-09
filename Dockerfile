@@ -14,7 +14,8 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project
+# 只装运行时依赖（alembic 已在主依赖里，启动期迁移需要）；不装 pytest/ruff 等 dev 组。
+RUN uv sync --frozen --no-install-project --no-dev
 
 # ---- 运行阶段 ----
 FROM python:3.13-slim-bookworm
