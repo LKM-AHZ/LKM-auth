@@ -1,0 +1,87 @@
+[project]
+name = "lkm-auth"
+version = "0.1.0"
+description = "LKM 认证服务（独立 ASGI 进程）"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.13"
+# 依赖集 = core 底座所需 + auth 域专有。
+# **不含**业务侧重依赖（libreoffice/poppler 由系统层装、prefect 仅业务 worker 用），
+# 使 auth 镜像显著小于 service 镜像。
+dependencies = [
+    "pydantic[email]>=2.13.4",
+    "fastapi[standard]>=0.139.2",
+    "sqlalchemy>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "pyjwt[crypto]>=2.9.0",
+    "cryptography>=43.0.0",
+    "httpx>=0.28.0",
+    "cbor2>=5.6.0",
+    "asyncpg>=0.31.0",
+    "psycopg2-binary>=2.9",
+    "webauthn>=2,<3",
+    "argon2-cffi>=23.1.0",
+    "redis>=5.0.0",
+    "sentry-sdk>=2.0",
+    "boto3>=1.35.0",
+    "prometheus-fastapi-instrumentator>=8.1.0",
+    "pulsar-client>=3.13.0",
+    "msgspec>=0.21.1",
+    "opentelemetry-sdk>=1.28",
+    "opentelemetry-exporter-otlp-proto-http>=1.28",
+    "opentelemetry-instrumentation-fastapi>=0.49b0",
+    "opentelemetry-instrumentation-sqlalchemy>=0.49b0",
+    "opentelemetry-instrumentation-httpx>=0.49b0",
+    "aio-pika>=10.0.1",
+    "clickhouse-connect[async]>=0.8",
+    "alembic>=1.13.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ruff>=0.16",
+    "ty>=0.0.70",
+    "fakeredis>=2.22.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+python_functions = ["test_*", "should_*"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+extend-exclude = ["alembic"]
+
+# core 是本仓自带的一等包（与 LKM-service 的副本逐字一致，由 check_core_drift.py 校验）。
+[tool.ruff.lint.isort]
+known-first-party = ["core", "auth"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "RUF", "SIM", "ASYNC", "PERF", "ANN"]
+ignore = [
+    "RUF001",  # 中文全角标点/破折号非 bug，保留中文风格
+    "RUF002",
+    "RUF003",
+    "ANN401",  # ORM/stub 边界刻意用 Any
+]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.ty.environment]
+python-version = "3.13"
+
+# 架构边界门禁：core 不得依赖 auth（core 是公共底座，不认识认证域）。
+[[tool.importlinter.contracts]]
+name = "边界: core 不依赖 auth"
+type = "forbidden"
+source_modules = ["core"]
+forbidden_modules = ["auth"]
+allow_indirect_imports = "false"
+
+[tool.importlinter]
+root_packages = ["core", "auth"]
