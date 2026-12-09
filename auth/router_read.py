@@ -22,16 +22,18 @@ AUTH 进程都挂本 router，两进程的 ``get_auth_session`` 都指向各自�
 
 from __future__ import annotations
 
+import datetime
 import secrets
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Body, Depends, Header, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from auth import auth_sessions as sessions_mod
 from auth import snapshot as snap_mod
-from auth.db.session import get_auth_session
 from auth.config import settings
+from auth.db.session import get_auth_session
 from auth.err import BizError, CommonErr
 from auth.secrets import reveal
 
@@ -149,3 +151,249 @@ async def internal_users_by_ids(
             for uid in parsed
         ]
     }
+
+
+@router.get("/oauth/grants/{user_id}")
+async def internal_oauth_grants(
+    user_id: uuid.UUID,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    count: int = Query(default=0, description="非 0 时只回总数"),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """用户 OAuth 授权记录（分页或只取总数）。"""
+    from auth import oauth_store as store
+
+    if count:
+        return {"count": await store.count_user_grants(db, user_id)}
+    rows = await store.list_user_grants(db, user_id, offset=offset, limit=limit)
+    return {"rows": rows, "count": await store.count_user_grants(db, user_id)}
+
+
+@router.post("/oauth/grants/{user_id}/{client_id}/scopes")
+async def internal_oauth_grant_scopes(
+    user_id: uuid.UUID,
+    client_id: str,
+    scopes: list[str] = Body(embed=True),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any] | None:
+    """更新授权记录的 scopes；记录不存在回 None。"""
+    from auth import oauth_store as store
+
+    return await store.update_grant_scopes(db, user_id, client_id, scopes)
+
+
+@router.delete("/oauth/grants/{user_id}/{client_id}")
+async def internal_oauth_grant_delete(
+    user_id: uuid.UUID,
+    client_id: str,
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """删除一条 OAuth 授权记录。"""
+    from auth import oauth_store as store
+
+    return {"deleted": await store.delete_grant(db, user_id, client_id)}
+
+
+@router.get("/jti-blocked/{jti}")
+async def internal_jti_blocked(
+    jti: str,
+    _auth: None = Depends(_require_internal_token),
+) -> dict[str, Any]:
+    """单枚 token 的 jti 是否已被吊销（service 后台会话的快速拒绝检查）。"""
+    from auth.token_revocation import is_jti_blocked
+
+    return {"blocked": await is_jti_blocked(jti)}
+
+
+@router.get("/users/snapshots")
+async def internal_user_snapshots_list(
+    q: str | None = Query(default=None),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    include_pii: bool = Query(default=False),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """后台用户管理列表（内部缝）：``{"items": [...], "total": N}``。
+
+    授权（admin + permission）由 service 侧路由判定后传 ``include_pii``；本端点只做
+    auth 库权威读，不自行放行。
+    """
+    items, total = await snap_mod.list_user_snapshots(
+        db, q=q, offset=offset, limit=limit, include_pii=include_pii
+    )
+    return {
+        "items": [
+            {
+                "id": str(item.id),
+                "username": item.username,
+                "account_level": item.account_level,
+                "is_locked": item.is_locked,
+                "created_at": item.created_at.isoformat(),
+                "email": item.email,
+                "phone": item.phone,
+            }
+            for item in items
+        ],
+        "total": total,
+    }
+
+
+@router.get("/users/count-active")
+async def internal_active_user_count(
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """注册用户总数（后台数据面板真值）。"""
+    return {"count": await snap_mod.count_active_users(db)}
+
+
+@router.get("/users/count-by-day")
+async def internal_user_count_by_day(
+    start: datetime.date = Query(description="窗口起点（UTC 日）"),
+    days: int = Query(ge=1, le=366),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """按 UTC 日统计注册增量，返回 ``{"counts": {"YYYY-MM-DD": n}}``。"""
+    counts = await snap_mod.user_count_by_day(db, start=start, days=days)
+    return {"counts": {day.isoformat(): count for day, count in counts.items()}}
+
+
+# ─────────────────────────── 登录会话 / 设备（auth 库） ───────────────────────────
+
+
+@router.get("/sessions/{user_id}")
+async def internal_sessions_list(
+    user_id: uuid.UUID,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    type: int | None = Query(default=None),
+    client_id: str | None = Query(default=None),
+    include_children: bool = Query(default=True),
+    current_hash: str | None = Query(default=None),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """未撤销会话分页：``{"items": [...], "total": N}``。"""
+    rows, total = await sessions_mod.list_sessions(
+        db,
+        user_id,
+        offset=offset,
+        limit=limit,
+        type=type,
+        client_id=client_id,
+        include_children=include_children,
+        current_hash=current_hash,
+    )
+    return {"items": rows, "total": total}
+
+
+@router.get("/sessions/{user_id}/{parent_id}/children")
+async def internal_session_children(
+    user_id: uuid.UUID,
+    parent_id: str,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    current_hash: str | None = Query(default=None),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """某个父会话的直接子会话分页。"""
+    rows, total = await sessions_mod.list_session_children(
+        db,
+        user_id,
+        parent_id,
+        offset=offset,
+        limit=limit,
+        current_hash=current_hash,
+    )
+    return {"items": rows, "total": total}
+
+
+@router.delete("/sessions/{user_id}/{session_id}")
+async def internal_session_revoke(
+    user_id: uuid.UUID,
+    session_id: str,
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """撤销单个会话。"""
+    return {"revoked": await sessions_mod.revoke_session(db, user_id, session_id)}
+
+
+@router.post("/sessions/{user_id}/revoke-others")
+async def internal_session_revoke_others(
+    user_id: uuid.UUID,
+    keep_hash: str | None = Body(default=None, embed=True),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """撤销该用户除当前会话外的全部会话。"""
+    revoked = await sessions_mod.revoke_other_sessions(
+        db, user_id, keep_hash=keep_hash
+    )
+    return {"revoked": revoked}
+
+
+@router.get("/sessions/{user_id}/devices")
+async def internal_devices_list(
+    user_id: uuid.UUID,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    current_hash: str | None = Query(default=None),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """按设备聚合的会话分页。"""
+    rows, total = await sessions_mod.list_devices(
+        db,
+        user_id,
+        offset=offset,
+        limit=limit,
+        current_hash=current_hash,
+    )
+    return {"items": rows, "total": total}
+
+
+# 字面量路径必须先于 ``/devices/{device_id}`` 声明，否则会被参数路由吞掉。
+@router.post("/sessions/{user_id}/devices/revoke-others")
+async def internal_device_revoke_others(
+    user_id: uuid.UUID,
+    keep_hash: str | None = Body(default=None, embed=True),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """撤销除当前设备外的全部设备。"""
+    revoked = await sessions_mod.revoke_other_devices(
+        db, user_id, keep_hash=keep_hash
+    )
+    return {"revoked": revoked}
+
+
+@router.delete("/sessions/{user_id}/devices/{device_id}")
+async def internal_device_revoke(
+    user_id: uuid.UUID,
+    device_id: str,
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """撤销某台设备。"""
+    return {"revoked": await sessions_mod.revoke_device(db, user_id, device_id)}
+
+
+@router.post("/sessions/{user_id}/devices/{device_id}")
+async def internal_device_rename(
+    user_id: uuid.UUID,
+    device_id: str,
+    label: str = Body(embed=True),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    """重命名设备。"""
+    renamed = await sessions_mod.rename_device(db, user_id, device_id, label)
+    return {"renamed": renamed}
