@@ -20,16 +20,19 @@ audit → ``{"ok": true}``。
 
 from __future__ import annotations
 
+import datetime
 import logging
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from auth.config import settings
 from auth.db.session import get_auth_session
+from auth.err import BizError, CommonErr
 from auth.models import User
 from auth.router_read import _require_internal_token
 from auth.security import dummy_verify, verifypwd
@@ -48,8 +51,6 @@ from auth.service_verify import (
     create_email_verification,
     create_phone_verification,
 )
-from auth.config import settings
-from auth.err import BizError, CommonErr
 
 router = APIRouter(prefix="/auth/internal", tags=["auth-internal"])
 
@@ -304,3 +305,263 @@ async def internal_admission_decide(
         reviewer_id=body.reviewer_id,
         reason=body.reason,
     )
+
+
+# ───────────────────── 业务侧跨仓调用的其余内部能力 ─────────────────────
+# service 的 app.ports_http 只走网络：下列端点是把 auth 权威写/读能力暴露给业务进程
+# 的唯一通道（凭证、演示用户、展示资料、聊天身份、user_dim ETL）。
+
+
+class _DemoUserIn(BaseModel):
+    username: str
+    nickname: str
+    email: str | None = None
+    account_level: str = "local"
+
+
+@router.post("/demo-user")
+async def internal_demo_user(
+    body: _DemoUserIn,
+    _auth: None = Depends(_require_internal_token),
+) -> dict[str, str]:
+    """幂等确保演示用户存在（自开 auth 会话独立提交），返回其 uuid。"""
+    from auth import seed_users
+
+    uid = await seed_users.ensure_demo_user(
+        username=body.username,
+        nickname=body.nickname,
+        email=body.email,
+        account_level=body.account_level,
+    )
+    return {"user_id": str(uid)}
+
+
+class _PwdHashIn(BaseModel):
+    plain: str
+
+
+class _PwdVerifyIn(BaseModel):
+    plain: str
+    hashed: str
+
+
+@router.post("/pwd/hash")
+async def internal_pwd_hash(
+    body: _PwdHashIn, _auth: None = Depends(_require_internal_token)
+) -> dict[str, str]:
+    from auth.security import hashpwd
+
+    return {"hashed": await hashpwd(body.plain)}
+
+
+@router.post("/pwd/verify")
+async def internal_pwd_verify(
+    body: _PwdVerifyIn, _auth: None = Depends(_require_internal_token)
+) -> dict[str, bool]:
+    return {"match": await verifypwd(body.plain, body.hashed)}
+
+
+class _BadgeIn(BaseModel):
+    badge: dict[str, Any] | None = None
+
+
+@router.post("/profile/{user_id}/badge")
+async def internal_profile_badge(
+    user_id: uuid.UUID,
+    body: _BadgeIn,
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, bool]:
+    from auth.profile_store import set_active_badge
+
+    return {"updated": await set_active_badge(db, user_id, body.badge)}
+
+
+@router.post("/profile/{user_id}/activate")
+async def internal_profile_activate(
+    user_id: uuid.UUID,
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, str | None]:
+    from auth.profile_store import activate_account
+
+    at = await activate_account(db, user_id)
+    return {"activated_at": at.isoformat() if at else None}
+
+
+def _parse_uuid_list(raw: str) -> list[uuid.UUID]:
+    return [uuid.UUID(p) for p in raw.split(",") if p.strip()]
+
+
+@router.get("/chat/users/search")
+async def internal_chat_search(
+    q: str | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=50),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, list[dict[str, Any]]]:
+    from auth import chat_identity
+
+    return {"rows": await chat_identity.search_users(db, q, limit=limit)}
+
+
+@router.get("/chat/profiles/by-tinode-uids")
+async def internal_chat_profiles_by_tinode_uids(
+    uids: list[str] = Query(default=[]),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, list[dict[str, Any]]]:
+    from auth import chat_identity
+
+    return {"rows": await chat_identity.profiles_by_tinode_uids(db, uids)}
+
+
+@router.get("/chat/profiles/by-user-ids")
+async def internal_chat_profiles_by_user_ids(
+    ids: str = Query(default=""),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, list[dict[str, Any]]]:
+    from auth import chat_identity
+
+    return {"rows": await chat_identity.profiles_by_user_ids(db, _parse_uuid_list(ids))}
+
+
+@router.get("/chat/resolve-uids")
+async def internal_chat_resolve_uids(
+    ids: str = Query(default=""),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, dict[str, str]]:
+    from auth import chat_identity
+
+    mapping = await chat_identity.resolve_uids(db, _parse_uuid_list(ids))
+    return {"uids": {str(uid): value for uid, value in mapping.items()}}
+
+
+def _ban_json(ban: Any) -> dict[str, Any] | None:
+    if ban is None:
+        return None
+    return {
+        "user_id": str(ban.user_id),
+        "banned_until": ban.banned_until.isoformat() if ban.banned_until else None,
+        "reason": ban.reason,
+        "created_by": str(ban.created_by) if ban.created_by else None,
+        "created_at": ban.created_at.isoformat() if ban.created_at else None,
+    }
+
+
+@router.get("/chat/bans/{user_id}")
+async def internal_chat_ban_get(
+    user_id: uuid.UUID,
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    from auth import chat_identity
+
+    return {"ban": _ban_json(await chat_identity.get_active_ban(db, user_id))}
+
+
+class _BanIn(BaseModel):
+    until: str | None = None
+    reason: str = ""
+    created_by: uuid.UUID | None = None
+
+
+@router.post("/chat/bans/{user_id}")
+async def internal_chat_ban_set(
+    user_id: uuid.UUID,
+    body: _BanIn,
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    from auth import chat_identity
+
+    until = datetime.datetime.fromisoformat(body.until) if body.until else None
+    ban = await chat_identity.set_ban(
+        db,
+        user_id,
+        until=until,
+        reason=body.reason,
+        created_by=body.created_by,
+    )
+    return {"ban": _ban_json(ban)}
+
+
+@router.delete("/chat/bans/{user_id}")
+async def internal_chat_ban_clear(
+    user_id: uuid.UUID,
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, bool]:
+    from auth import chat_identity
+
+    return {"cleared": await chat_identity.clear_ban(db, user_id)}
+
+
+@router.get("/chat/bans")
+async def internal_chat_ban_list(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
+) -> dict[str, Any]:
+    from auth import chat_identity
+
+    rows, total = await chat_identity.list_bans(db, offset=offset, limit=limit)
+    return {"rows": rows, "total": total}
+
+
+class _UserDimReconcileIn(BaseModel):
+    mode: Literal["periodic", "incremental"] = "periodic"
+    window: int = 500
+
+
+@router.post("/user-dim/reconcile")
+async def internal_user_dim_reconcile(
+    body: _UserDimReconcileIn,
+    _auth: None = Depends(_require_internal_token),
+) -> dict[str, int]:
+    """user_dim 周期/增量对账：会话对由 auth 侧自持（业务进程不直连 auth 库）。"""
+    from auth import user_dim_sync
+
+    if body.mode == "periodic":
+        return {"reconciled": await user_dim_sync.reconcile_user_dim_periodic()}
+    source_db, target_db = await user_dim_sync._session_factory()
+    try:
+        n = await user_dim_sync.reconcile_user_dim_incremental(
+            source_db, target_db, window=body.window
+        )
+        await target_db.commit()
+        return {"reconciled": n}
+    except Exception:
+        await target_db.rollback()
+        raise
+    finally:
+        await source_db.close()
+        await target_db.close()
+
+
+class _UserDimSyncIn(BaseModel):
+    user_ids: list[uuid.UUID] = []
+
+
+@router.post("/user-dim/sync")
+async def internal_user_dim_sync(
+    body: _UserDimSyncIn,
+    _auth: None = Depends(_require_internal_token),
+) -> dict[str, int]:
+    """按 id 批量回填 user_dim（鉴权/会话对均留 auth 侧）。"""
+    from auth import user_dim_sync
+
+    source_db, target_db = await user_dim_sync._session_factory()
+    try:
+        n = await user_dim_sync.sync_dim_for_ids(source_db, target_db, body.user_ids)
+        await target_db.commit()
+        return {"synced": n}
+    except Exception:
+        await target_db.rollback()
+        raise
+    finally:
+        await source_db.close()
+        await target_db.close()
