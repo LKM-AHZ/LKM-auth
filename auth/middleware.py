@@ -240,8 +240,8 @@ def install_security_middleware(application: FastAPI) -> None:
 __all__: list[str] = [
     "_HSTS_VALUE",
     "GraphQLHTTPMiddleware",
+    "MetricsPathTrustedHostMiddleware",
     "RequestIdMiddleware",
     "SecurityHeadersMiddleware",
-    "MetricsPathTrustedHostMiddleware",
     "install_security_middleware",
 ]
