@@ -61,7 +61,9 @@ def _clamp_ttl(value: int) -> int:
 BOT_SSO_TTL_SECONDS = _clamp_ttl(settings.bot_sso_ttl_seconds)
 
 
-def mint_ticket(*, sub: str, account_level: str) -> tuple[str, int]:
+def mint_ticket(
+    *, sub: str, username: str, account_level: str
+) -> tuple[str, int]:
     """铸一张 bot 面板 SSO 票据，返回 ``(ticket, expires_in_seconds)``。
 
     ``account_level`` 不是管理员（:data:`BOT_SSO_ACCOUNT_LEVEL`）时直接抛 ``ValueError``
@@ -75,12 +77,16 @@ def mint_ticket(*, sub: str, account_level: str) -> tuple[str, int]:
     subject = str(sub).strip()
     if not subject:
         raise ValueError("bot SSO ticket requires a non-empty subject")
+    display_name = str(username).strip()
+    if not display_name:
+        raise ValueError("bot SSO ticket requires a non-empty username")
 
     now = datetime.datetime.now(datetime.UTC)
     payload: dict[str, object] = {
         "iss": BOT_SSO_ISSUER,
         "aud": BOT_SSO_AUD,
         "sub": subject,
+        "username": display_name,
         "account_level": BOT_SSO_ACCOUNT_LEVEL,
         "type": BOT_SSO_TYPE,
         # 一次性消费标识：bot 侧落 TTL 表，重复出现即拒（防重放）。

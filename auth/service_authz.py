@@ -21,21 +21,23 @@ from sqlalchemy import select
 from auth import events, user_http
 from auth.account_state import lock_is_active
 from auth.admission import admission_is_active
+from auth.db.repository import DbSession
+from auth.err import BizError, CommonErr
 from auth.models import User
+from auth.rbac_roles import (
+    SSD_CONSTRAINTS,
+    activated_roles,
+    authorized_roles,
+    role_closure,
+    satisfies_constraints,
+)
 from auth.repository import (
     ProfileRepository,
     RevokedAccessTokenRepository,
     UserRepository,
     UserRoleRepository,
 )
-from auth.db.repository import DbSession
-from auth.err import BizError, CommonErr
-from auth.rbac_roles import (
-    SSD_CONSTRAINTS,
-    activated_roles,
-    authorized_roles,
-    satisfies_constraints,
-)
+from auth.service_permissions import permissions_of_roles
 
 _LEVEL_RANK = {"local": 0, "normal": 1, "admin": 2}
 # 考试 unlock_role 的取值域只有 columnist/author（见 exam/seed），管理侧与培育侧角色
@@ -157,6 +159,11 @@ async def authorize_user(
             "role": None,
         }
 
+    valid_roles = tuple(
+        item for item in role_closure(active) if item.startswith(f"{account_level}:")
+    )
+    permissions = await permissions_of_roles(db, valid_roles)
+
     activated_at = getattr(user, "activated_at", None)
     return {
         "ok": True,
@@ -164,6 +171,7 @@ async def authorize_user(
         "account_level": account_level,
         "role": role,
         "active_roles": active,
+        "permissions": list(permissions),
         # 业务进程拿不到 email/phone（快照冻结字段刻意不含 PII）：激活页需要的
         # 「已验证联系方式」与激活时刻就由裁决结论带出。
         "has_verified_contact": bool(

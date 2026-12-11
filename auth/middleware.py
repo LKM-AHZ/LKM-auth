@@ -31,6 +31,23 @@ _MAX_AGE_S = 3600
 
 _HSTS_VALUE = "max-age=31536000; includeSubDomains"
 
+
+class MetricsPathTrustedHostMiddleware(TrustedHostMiddleware):
+    """TrustedHost 的 /metrics 豁免（与 app.middleware 同款）。
+
+    auth 进程当前不挂 /metrics，但两进程装配语义保持一致，避免将来加端点时
+    被 Pod IP 的 Host 头拒掉。
+    """
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope.get("type") == "http"
+            and scope.get("path") == settings.metrics_endpoint
+        ):
+            await self.app(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
+
 # 入站 X-Request-ID 仅采纳单个安全字符集内的短值，避免歧义和日志/响应头膨胀。
 _MAX_REQUEST_ID_LEN = 128
 
@@ -198,7 +215,9 @@ def install_security_middleware(application: FastAPI) -> None:
         raise ValueError(
             "生产禁用通配 LKM_ALLOWED_HOSTS=*：会使 TrustedHost 校验整体失效"
         )
-    application.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+    application.add_middleware(
+        MetricsPathTrustedHostMiddleware, allowed_hosts=allowed_hosts
+    )
     # CORS 只在非生产挂载：生产唯一权威是 APISIX（见模块 docstring 的取舍说明）
     if not settings.is_production:
         origins = settings.cors_origins_list
@@ -223,5 +242,6 @@ __all__: list[str] = [
     "GraphQLHTTPMiddleware",
     "RequestIdMiddleware",
     "SecurityHeadersMiddleware",
+    "MetricsPathTrustedHostMiddleware",
     "install_security_middleware",
 ]

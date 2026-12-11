@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse
 
 from auth import (
     admin_router,
+    metrics_relay,
     router_2fa,
     router_authz,
     router_bot_sso,
@@ -34,6 +35,8 @@ from auth import (
     router_onboarding,
     router_open,
     router_passkey,
+    router_permission_admin,
+    router_platform_accounts,
     router_qr,
     router_read,
     router_recovery,
@@ -42,20 +45,18 @@ from auth import (
     router_web_session,
 )
 from auth import health as health_auth
+from auth import logging as app_logging
+from auth import redis as redis_client
 from auth import (
     router as auth_router,
 )
-from auth.db.init import init_auth_db
-from auth.db.session import dispose_auth_engine
-from auth.service_passkey import cleanup_expired_challenges
-from auth import logging as app_logging
-from auth import metrics_relay
-from auth import redis as redis_client
 from auth.apm import init_sentry
 from auth.config import settings
-from auth.db.session import dispose_engine
+from auth.db.init import init_auth_db
+from auth.db.session import dispose_auth_engine, dispose_engine
 from auth.err import BizError, map_err, resp_json
 from auth.middleware import install_security_middleware
+from auth.service_passkey import cleanup_expired_challenges
 from auth.tracing import setup_tracing, shutdown_tracing
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,9 @@ async def _init_auth_db_with_retry() -> None:
     while True:
         try:
             await init_auth_db()
+            from auth.seed_permissions import seed_permission_grants
+
+            await seed_permission_grants()
             return
         except asyncio.CancelledError:
             raise
@@ -110,6 +114,8 @@ _AUTH_ROUTERS = [
     router_2fa.router,
     router_challenge.router,
     router_authz.router,
+    router_permission_admin.router,
+    router_platform_accounts.router,
     # bot-ticket 内部端点：业务进程的 user_http.mint_bot_sso_ticket 打的就是
     # {auth_http_url}{api_prefix}/auth/internal/bot-ticket，漏挂会让拆库部署恒 404。
     router_bot_sso.router,

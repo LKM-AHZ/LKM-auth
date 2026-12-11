@@ -18,10 +18,14 @@ import uuid
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.bot_sso import BOT_SSO_ACCOUNT_LEVEL, mint_ticket
-from auth.router_read import _require_internal_token
+from auth.db.session import get_auth_session
 from auth.err import BizError, CommonErr
+from auth.models import User
+from auth.router_read import _require_internal_token
 
 router = APIRouter(prefix="/auth/internal", tags=["auth-internal"])
 
@@ -35,6 +39,7 @@ class _BotTicketIn(BaseModel):
 async def internal_bot_ticket(
     body: _BotTicketIn,
     _auth: None = Depends(_require_internal_token),
+    db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, object]:
     """铸一张 bot 面板 SSO 票据。返回内部信封 ``{"ticket": str, "expires_in": int}``。
 
@@ -43,7 +48,14 @@ async def internal_bot_ticket(
     """
     if body.account_level != BOT_SSO_ACCOUNT_LEVEL:
         raise BizError(CommonErr.FORBIDDEN, f"{BOT_SSO_ACCOUNT_LEVEL} required")
+    username = (
+        await db.execute(select(User.username).where(User.id == body.user_id))
+    ).scalar_one_or_none()
+    if username is None:
+        raise BizError(CommonErr.NOT_FOUND)
     ticket, expires_in = mint_ticket(
-        sub=str(body.user_id), account_level=body.account_level
+        sub=str(body.user_id),
+        username=username,
+        account_level=body.account_level,
     )
     return {"ticket": ticket, "expires_in": expires_in}

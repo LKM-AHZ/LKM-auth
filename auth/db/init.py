@@ -173,8 +173,62 @@ async def init_auth_db() -> None:
     _auth_db_initialized = True
 
 
+def _alembic_head() -> str | None:
+    """返回 auth 迁移链当前 head；找不到配置文件时返回 None。"""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    candidates = (Path.cwd(), Path(__file__).resolve().parent.parent.parent)
+    repo_root = next(
+        (p for p in candidates if (p / "alembic.auth.ini").is_file()), None
+    )
+    if repo_root is None:
+        return None
+    return ScriptDirectory.from_config(
+        Config(str(repo_root / "alembic.auth.ini"))
+    ).get_current_head()
+
+
+async def _schema_revision() -> str | None:
+    """读取 auth 库的 alembic_version；表不存在视为未迁移。"""
+    import sqlalchemy as sa
+    from sqlalchemy.exc import ProgrammingError
+
+    from auth.db.session import get_auth_engine
+
+    engine = get_auth_engine()
+    async with engine.connect() as conn:
+        try:
+            result = await conn.execute(
+                sa.text("SELECT version_num FROM alembic_version")
+            )
+        except ProgrammingError as exc:
+            sqlstate = getattr(getattr(exc, "orig", None), "sqlstate", None)
+            if sqlstate == "42P01":
+                return None
+            raise
+        return result.scalar_one_or_none()
+
+
+async def _verify_auth_schema_ready() -> None:
+    """多副本模式：只确认 auth schema 已到 head，不执行任何 DDL。"""
+    if not settings.use_alembic:
+        raise RuntimeError(
+            "LKM_MIGRATE_ON_START=false requires LKM_USE_ALEMBIC=true"
+        )
+    revision = await _schema_revision()
+    head = _alembic_head()
+    if revision is None or head is None or revision != head:
+        raise RuntimeError(
+            f"auth schema revision {revision!r} != head {head!r}; run the migrate Job"
+        )
+
+
 async def _init_auth_db_schema() -> None:
     """:func:`init_auth_db` 的实际建表/迁移体；成败由 init_auth_db 记录进标志。"""
+    if not settings.migrate_on_start:
+        await _verify_auth_schema_ready()
+        return
     if not settings.use_alembic:
         await _create_auth_all()
         logger.info("auth schema initialized via create_all (AuthBase)")

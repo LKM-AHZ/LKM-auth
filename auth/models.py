@@ -17,8 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from auth.db.base import AuthBase
-from auth.db.base import UTCDateTime, UUIDPrimaryKeyMixin, now_iso
+from auth.db.base import AuthBase, UTCDateTime, UUIDPrimaryKeyMixin, now_iso
 
 
 class RefreshToken(UUIDPrimaryKeyMixin, AuthBase):
@@ -653,6 +652,62 @@ class AuthQrSession(UUIDPrimaryKeyMixin, AuthBase):
     consumed_at: Mapped[datetime.datetime | None] = mapped_column(
         UTCDateTime, nullable=True
     )
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=now_iso
+    )
+
+
+class PlatformAccount(UUIDPrimaryKeyMixin, AuthBase):
+    """External platform identity managed by administrators (permission principal).
+
+    The platform authenticates the sender; this table only maps that identity to a
+    role. It never participates in login or token issuance.
+    """
+
+    __tablename__ = "platform_accounts"
+    __table_args__ = (
+        UniqueConstraint(
+            "platform",
+            "platform_user_id",
+            name="uq_platform_accounts_platform_user",
+        ),
+        Index("ix_platform_accounts_bound_user_id", "bound_user_id"),
+    )
+
+    platform: Mapped[str] = mapped_column(String(16), nullable=False)
+    platform_user_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    display_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    role_name: Mapped[str] = mapped_column(
+        String(40), nullable=False, default="platform:member"
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    bound_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=now_iso
+    )
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=now_iso, onupdate=now_iso
+    )
+
+
+class RolePermission(UUIDPrimaryKeyMixin, AuthBase):
+    """Role-to-permission grant; auth is the only writer and reader of record."""
+
+    __tablename__ = "role_permissions"
+    __table_args__ = (
+        UniqueConstraint(
+            "role_name",
+            "permission",
+            name="uq_role_permissions_role_permission",
+        ),
+    )
+
+    role_name: Mapped[str] = mapped_column(String(40), nullable=False)
+    permission: Mapped[str] = mapped_column(String(80), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime.datetime] = mapped_column(
         UTCDateTime, nullable=False, default=now_iso
     )
