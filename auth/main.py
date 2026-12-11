@@ -235,6 +235,7 @@ def main() -> None:
         host=settings.auth_host,
         port=settings.auth_port,
         log_level="info",
+        timeout_graceful_shutdown=settings.web_shutdown_timeout,
     )
 
 

@@ -116,6 +116,8 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     auth_host: str = "0.0.0.0"
     auth_port: int = 8001
+    # HTTP 请求排空预算；Pod 还需预留 preStop 与 lifespan 清理时间。
+    web_shutdown_timeout: int = Field(default=30, ge=1)
     # AUTH 启动时等待数据库的就绪重试退避（秒）
     auth_init_db_retry_min_s: float = 1.0
     auth_init_db_retry_max_s: float = 30.0

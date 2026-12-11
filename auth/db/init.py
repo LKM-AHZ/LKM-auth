@@ -2,20 +2,19 @@
 
 原位于 ``app/db/init_db.py``，随 auth 拆包迁入：auth 库的 create_all 降级通道与
 ``alembic`` 第二迁移链只服务 auth 进程，归 auth 包持有；业务库链仍由
-``core.db.init_db`` 负责，两者互不触达。
+service 的 ``app.db.init_db`` 负责，两者互不触达。
 
 通道与业务库一致：
 
 - ``settings.use_alembic=False``（默认/生产 compose）→ ``auth_metadata.create_all``；
 - ``True``（历史库/显式迁移）→ 驱动 ``alembic/``（锁 key 与业务链分离，
-  见 ``core.db.migration_lock``，避免业务/auth 迁移互相阻塞）。
+  见 ``auth.db.migration_lock`` 和 ``auth.db.advisory_lock``）。
 
 由 auth 进程调用而非单体：单体不实例化 auth 引擎（见 ``auth.db.session`` 装配规则）。
 """
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from pathlib import Path
 from typing import Any
@@ -24,6 +23,7 @@ import sqlalchemy as sa
 
 from auth.config import settings
 from auth.db.migration_lock import acquire_migration_lock, release_migration_lock
+from auth.db.migration_runner import run_upgrade
 from auth.db.shared_objects import ensure_shared_objects
 
 logger = logging.getLogger("lkm.init_db")
@@ -235,7 +235,7 @@ async def _init_auth_db_schema() -> None:
         return
     held = await acquire_migration_lock(_AUTH_MIGRATION_LOCK_KEY)
     try:
-        await asyncio.to_thread(_run_auth_upgrade)
+        await run_upgrade(_run_auth_upgrade)
         logger.info("auth schema upgraded via alembic_auth")
     finally:
         await release_migration_lock(held, _AUTH_MIGRATION_LOCK_KEY)
