@@ -1,4 +1,4 @@
-"""Mint Centrifugo identities without a Tinode round trip or business DB access."""
+"""Mint short-lived chat identities without business database access."""
 
 import datetime
 import time
@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.chat_identity import bare_uid, ensure_chat_account, get_active_ban
+from auth.chat_identity import ensure_chat_account, get_active_ban
 from auth.config import settings
 from auth.contracts import CurrentUser
 from auth.db.session import get_auth_session
@@ -29,8 +29,6 @@ async def connect_token(
     cur: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, object]:
-    if settings.chat_transport != "centrifugo":
-        raise BizError(CommonErr.UNAVAILABLE, "Chat transport not enabled")
     if await get_active_ban(db, cur.id):
         raise BizError(CommonErr.FORBIDDEN, "Chat account is banned")
     secret = reveal(settings.centrifugo_token_secret)
@@ -39,7 +37,7 @@ async def connect_token(
     link = await ensure_chat_account(db, cur.id)
     now = int(time.time())
     expiry = now + 300
-    account_id = f"usr{bare_uid(link.tinode_uid)}"
+    account_id = link.chat_uid
     token = jwt.encode({"sub": str(cur.id), "iat": now, "exp": expiry,
         "channels": [f"user:{cur.id}"], "info": {"account_id": account_id, "device_id": body.device_id}},
         secret, algorithm="HS256")

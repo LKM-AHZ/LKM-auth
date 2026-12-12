@@ -574,32 +574,22 @@ class UserRole(AuthBase):
     )
 
 
-class TinodeLink(AuthBase):
-    """Persistent LKM user to opaque chat account identity.
-
-    Existing uid values survive the Tinode migration unchanged. The Python
-    name remains for the rollback bridge; the physical table is now owned by
-    AUTH as chat_account_links, with an updatable tinode_links compatibility view.
-    """
+class ChatAccountLink(AuthBase):
+    """AUTH-owned, stable chat identity for one community account."""
 
     __tablename__ = "chat_account_links"
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    tinode_uid: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    chat_uid: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     created_at: Mapped[datetime.datetime] = mapped_column(
         UTCDateTime, nullable=False, default=now_iso
     )
 
 
 class ChatBan(AuthBase):
-    """聊天封禁：Tinode 认证桥在换发聊天身份前检查它。
-
-    独立成表而非给 ``users`` 加列——生产默认的 ``create_all`` 只建缺失表、不改既有表，
-    新表可以随版本平滑上线。``banned_until is None`` 表示永久封禁。正在连着的 Tinode
-    会话要等其 token 过期才断开（见 ``auth/chat_identity.py`` 模块注释）。
-    """
+    """Chat bans checked before token issuance and business operations."""
 
     __tablename__ = "chat_bans"
 
@@ -712,5 +702,4 @@ class RolePermission(UUIDPrimaryKeyMixin, AuthBase):
     )
 
 
-# Transitional Python name retained for the Tinode rollback bridge.
-ChatAccountLink = TinodeLink
+

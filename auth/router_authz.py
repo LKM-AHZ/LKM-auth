@@ -404,15 +404,15 @@ async def internal_chat_search(
     return {"rows": await chat_identity.search_users(db, q, limit=limit)}
 
 
-@router.get("/chat/profiles/by-tinode-uids")
-async def internal_chat_profiles_by_tinode_uids(
+@router.get("/chat/profiles/by-chat-uids")
+async def internal_chat_profiles_by_chat_uids(
     uids: list[str] = Query(default=[]),
     _auth: None = Depends(_require_internal_token),
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, list[dict[str, Any]]]:
     from auth import chat_identity
 
-    return {"rows": await chat_identity.profiles_by_tinode_uids(db, uids)}
+    return {"rows": await chat_identity.profiles_by_chat_uids(db, uids)}
 
 
 @router.get("/chat/profiles/by-user-ids")

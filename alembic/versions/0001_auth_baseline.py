@@ -19,14 +19,21 @@ Revises:
 
 2026-11-28 压平：``0002_auth_qr``（``auth_qr_sessions`` 扫码/设备码登录会话）同样由
 ``auth_metadata`` 的 ``create_all`` 带出，增量文件已删除，``versions/`` 只留本基线。
+
+2026-12-12 压平：``0002_auth_session_metadata``（会话设备元数据/展示徽章/激活时刻）、
+``0003_auth_oauth_client_picture``（OAuth 客户端图标）、``0004_auth_permission_center``
+（平台账号与角色授权表）、``0005_chat_account_links``（聊天账号身份表）全部已由
+``auth_metadata`` 的 ``create_all`` 带出——这些增量原本就只是给既存库补列/补表的
+``IF NOT EXISTS`` 兜底——增量文件一并删除，``versions/`` 只留本基线。
 """
 
 from collections.abc import Sequence
 
-from alembic import op
 from auth.db.base import auth_metadata
-from auth.register import register_models
 from auth.db.shared_objects import UUID7_FUNCTION_SQL
+from auth.register import register_models
+
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "0001_auth_baseline"

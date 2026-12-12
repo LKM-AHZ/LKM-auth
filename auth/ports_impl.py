@@ -335,12 +335,12 @@ class _ChatIdentityImpl:
 
         return await search_users(db, query, limit=limit)
 
-    async def profiles_by_tinode_uids(
-        self, db: Any, tinode_uids: list[str]
+    async def profiles_by_chat_uids(
+        self, db: Any, chat_uids: list[str]
     ) -> Any:
-        from auth.chat_identity import profiles_by_tinode_uids
+        from auth.chat_identity import profiles_by_chat_uids
 
-        return await profiles_by_tinode_uids(db, tinode_uids)
+        return await profiles_by_chat_uids(db, chat_uids)
 
     async def profiles_by_user_ids(
         self, db: Any, user_ids: list[uuid.UUID]
