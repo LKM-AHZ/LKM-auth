@@ -15,16 +15,16 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth import service_open
-from auth.db.session import get_auth_session
-from auth.deps import _parse_bearer, get_current_user, parse_access_claims
-from auth.models import AuthChallenge, User
-from auth.security import verifypwd
-from auth.service_2fa import get_enabled_totp, verify_user_totp
 from auth.client_ip import client_ip
 from auth.config import settings
 from auth.contracts import CurrentUser
 from auth.db.base import now_iso
+from auth.db.session import get_auth_session
+from auth.deps import _parse_bearer, get_current_user, parse_access_claims
 from auth.err import BizError, CommonErr
+from auth.models import AuthChallenge, User
+from auth.security import verifypwd
+from auth.service_2fa import get_enabled_totp, verify_user_totp
 from auth.throttle import check_password_login_rate_limit
 
 router = APIRouter(prefix="/stargate/auth", tags=["auth-sudo"])

@@ -17,9 +17,13 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth import service_recovery
+from auth import jobs, service_recovery
+from auth.client_ip import client_ip
+from auth.common import ApiResp
+from auth.config import settings
 from auth.db.session import get_auth_session
 from auth.deps import get_email_provider
+from auth.err import respond
 from auth.limits import (
     CODE_MAX_PER_WINDOW,
     CODE_WINDOW_SECONDS,
@@ -45,11 +49,6 @@ from auth.service_verify import (
     create_email_verification,
     create_phone_verification,
 )
-from auth import jobs
-from auth.client_ip import client_ip
-from auth.common import ApiResp
-from auth.config import settings
-from auth.err import respond
 
 router = APIRouter(prefix="/auth/recover", tags=["auth-recovery"])
 

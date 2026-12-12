@@ -7,7 +7,7 @@ import secrets
 import uuid
 from typing import Any, Protocol, runtime_checkable
 
-from auth import events, session_meta
+from auth import bloom, events, jobs, session_meta
 from auth.account_state import clear_expired_lock, lock_is_active
 from auth.admission import (
     admission_is_active,
@@ -15,6 +15,11 @@ from auth.admission import (
     assert_admission_allowed,
 )
 from auth.channels import CHANNELS, channel_for
+from auth.config import settings
+from auth.db.base import expires_at, now_iso
+from auth.db.repo import consume_once, get_or_raise, isolated_update
+from auth.db.repository import DbSession
+from auth.err import BizError, CommonErr
 from auth.errors import AuthErr
 from auth.limits import CODE_MAX_PER_WINDOW, CODE_WINDOW_SECONDS
 from auth.models import (
@@ -25,6 +30,7 @@ from auth.models import (
     User,
 )
 from auth.providers.base import EmailProvider
+from auth.rbac_roles import session_roles_claim
 from auth.repository import (
     AuditLogRepository,
     MagicLinkRepository,
@@ -52,13 +58,6 @@ from auth.service_verify import (
     consume_email_code,
     consume_phone_code,
 )
-from auth import bloom, jobs
-from auth.config import settings
-from auth.db.base import expires_at, now_iso
-from auth.db.repo import consume_once, get_or_raise, isolated_update
-from auth.db.repository import DbSession
-from auth.err import BizError, CommonErr
-from auth.rbac_roles import session_roles_claim
 from auth.throttle import check_password_login_rate_limit
 
 logger = logging.getLogger(__name__)
@@ -170,8 +169,8 @@ async def issue_session_tokens(
     profile = user.profile
     role = profile.role if profile else "member"
     if active_roles is not None:
-        from auth.repository import UserRoleRepository
         from auth.rbac_roles import activated_roles
+        from auth.repository import UserRoleRepository
 
         try:
             active_roles = activated_roles(

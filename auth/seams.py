@@ -25,6 +25,7 @@ from auth.audit_export import export_audit_logs
 from auth.db.session import get_auth_session, new_auth_session
 from auth.deps import _resolve_via_seam as resolve_via_seam
 from auth.deps import get_email_provider, get_sms_provider
+from auth.err import BizError, CommonErr
 from auth.jwt_keys import (
     refresh_public_key_from_jwks as refresh_verify_key,
 )
@@ -59,7 +60,6 @@ from auth.user_dim_sync import (
     reconcile_user_dim_periodic,
     sync_dim_for_ids,
 )
-from auth.err import BizError, CommonErr
 
 __all__ = [
     "ACCESS_TOKEN_MINUTES",

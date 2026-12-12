@@ -7,15 +7,15 @@ import secrets
 import uuid
 from typing import Any
 
-from auth.errors import AuthErr
-from auth.models import EmailVerification, PhoneVerification
-from auth.repository import VerificationRepository
 from auth.config import settings
 from auth.db.base import now_iso
 from auth.db.repo import consume_once, isolated_update
 from auth.db.repository import DbSession
 from auth.err import BizError
+from auth.errors import AuthErr
+from auth.models import EmailVerification, PhoneVerification
 from auth.redis_limiter import RedisRateLimiter
+from auth.repository import VerificationRepository
 from auth.secrets import reveal
 
 _CODE_EXPIRE_MINUTES = settings.verification_code_ttl_minutes

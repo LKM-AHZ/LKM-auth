@@ -5,10 +5,9 @@ import uuid
 from sqlalchemy import or_, select, union, update
 
 from auth import events
-from auth.models import Profile, User, UserRole
-from auth.repository import UserRoleRepository
 from auth.db.repository import DbSession
 from auth.err import BizError, CommonErr
+from auth.models import Profile, User, UserRole
 from auth.rbac_roles import (
     KNOWN_ROLES,
     SSD_CONSTRAINTS,
@@ -18,6 +17,7 @@ from auth.rbac_roles import (
     role_closure,
     satisfies_constraints,
 )
+from auth.repository import UserRoleRepository
 
 
 async def list_user_roles(db: DbSession, user_id: uuid.UUID) -> tuple[str, ...]:

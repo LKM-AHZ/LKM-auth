@@ -7,8 +7,11 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth import service_oauth
+from auth.client_ip import client_ip
+from auth.common import ApiResp
 from auth.db.session import get_auth_session
 from auth.deps import CurrentUser, get_current_user
+from auth.err import BizError, respond
 from auth.errors import AuthErr
 from auth.schemas import (
     AuthTokenData,
@@ -17,9 +20,6 @@ from auth.schemas import (
     OAuthRedirectResponse,
 )
 from auth.service_verify import check_code_rate_limit
-from auth.client_ip import client_ip
-from auth.common import ApiResp
-from auth.err import BizError, respond
 
 router = APIRouter(prefix="/auth/oauth", tags=["oauth"])
 

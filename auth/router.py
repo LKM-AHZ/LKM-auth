@@ -15,13 +15,17 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth import service_auth
+from auth import jobs, service_auth
 from auth.channels import (
     EMAIL_CHANNEL,
     PHONE_CHANNEL,
     ContactChannel,
     channel_for,
 )
+from auth.client_ip import client_ip
+from auth.common import ApiResp
+from auth.config import settings
+from auth.db.base import now_iso
 from auth.db.session import get_auth_session
 from auth.deps import (
     CurrentUser,
@@ -29,6 +33,7 @@ from auth.deps import (
     get_current_user,
     get_email_provider,
 )
+from auth.err import BizError, CommonErr, respond
 from auth.errors import AuthErr
 from auth.limits import (
     CODE_MAX_PER_WINDOW,
@@ -40,6 +45,7 @@ from auth.limits import (
 )
 from auth.models import RefreshToken
 from auth.providers.base import EmailProvider
+from auth.rbac_roles import activated_roles
 from auth.repository import UserRepository, UserRoleRepository
 from auth.schemas import (
     AuthTokenData,
@@ -72,13 +78,6 @@ from auth.service_auth import (
 )
 from auth.service_verify import check_code_rate_limit
 from auth.token_revocation import block_payload_jti
-from auth import jobs
-from auth.client_ip import client_ip
-from auth.common import ApiResp
-from auth.config import settings
-from auth.db.base import now_iso
-from auth.err import BizError, CommonErr, respond
-from auth.rbac_roles import activated_roles
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

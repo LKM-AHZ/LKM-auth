@@ -1,19 +1,4 @@
 """挑战-因子轮转的登录编排。
-
-一次登录 = 一个服务端持有状态的「挑战」。客户端建挑战拿到**第一因子**，提交后要么
-拿到令牌（结束），要么拿到下一批因子；新增因子只需在本模块登记，客户端不用改版。
-
-与 Solian stargate 的三处刻意差异：
-
-1. **不绑定 IP**。桌面端会换网络（Wi-Fi → 热点），绑 IP 的挑战在换网后会被判成
-   「挑战不存在」。这里绑定 ``device_id`` 的哈希，网络变化不影响，换机器仍然拦。
-2. **因子渐进披露**。建挑战只返回第一因子；密码/验证码通过后才返回后续因子。
-   一次性列出「该账号有 passkey、有 TOTP」就是一个账号枚举预言机。
-3. **验证码复用原通道**。发码仍走 :func:`auth.channels` 的同一套逻辑，含「账号不存在
-   也返回同一文案」的既有防护，不在挑战层另起一套。
-
-管理员首次强制设置 TOTP 时，消费当前挑战并返回 ``setup_required`` 和临时令牌，
-客户端继续走既有 ``/auth/2fa/setup/*/temp``；临时令牌不落挑战表。
 """
 
 from __future__ import annotations
@@ -25,6 +10,10 @@ import uuid
 from typing import Any
 
 from auth.channels import channel_for
+from auth.config import settings
+from auth.db.base import now_iso
+from auth.db.repository import DbSession
+from auth.err import BizError
 from auth.errors import AuthErr
 from auth.models import AuthChallenge, User
 from auth.repository import UserRepository
@@ -33,10 +22,6 @@ from auth.service_2fa import verify_second_factor
 from auth.service_auth import issue_session_tokens, login_code, login_password
 from auth.service_passkey import begin_passkey_factor, verify_passkey_assertion
 from auth.service_verify import check_code_rate_limit
-from auth.config import settings
-from auth.db.base import now_iso
-from auth.db.repository import DbSession
-from auth.err import BizError
 
 logger = logging.getLogger(__name__)
 

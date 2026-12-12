@@ -14,6 +14,10 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy.exc import IntegrityError
 
+from auth.db.base import expires_at, now_iso
+from auth.db.repo import consume_once, get_or_raise
+from auth.db.repository import DbSession
+from auth.err import BizError
 from auth.errors import AuthErr
 from auth.models import OAuthState, User
 from auth.providers.github import GithubOAuth
@@ -34,10 +38,6 @@ from auth.service_auth import (
     log_audit,
     upgrade_to_normal,
 )
-from auth.db.base import expires_at, now_iso
-from auth.db.repo import consume_once, get_or_raise
-from auth.db.repository import DbSession
-from auth.err import BizError
 
 _LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 _CHALLENGE_RE = re.compile(r"^[0-9a-f]{64}$")

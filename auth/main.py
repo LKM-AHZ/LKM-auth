@@ -26,8 +26,8 @@ from auth import (
     router_2fa,
     router_authz,
     router_bot_sso,
-    router_challenge,
     router_centrifugo,
+    router_challenge,
     router_develop,
     router_internal_verify,
     router_jwks,
@@ -52,11 +52,11 @@ from auth import (
 )
 from auth.apm import init_sentry
 from auth.config import settings
-from auth.http_metrics import exporter as metrics_exporter
-from auth.http_metrics import install as install_http_metrics
 from auth.db.init import init_auth_db
 from auth.db.session import dispose_auth_engine, dispose_engine
 from auth.err import BizError, map_err, resp_json
+from auth.http_metrics import exporter as metrics_exporter
+from auth.http_metrics import install as install_http_metrics
 from auth.middleware import install_security_middleware
 from auth.service_passkey import cleanup_expired_challenges
 from auth.tracing import setup_tracing, shutdown_tracing

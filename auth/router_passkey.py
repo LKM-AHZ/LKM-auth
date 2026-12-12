@@ -15,8 +15,12 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth import service_passkey
+from auth.client_ip import client_ip
+from auth.common import ApiResp
 from auth.db.session import get_auth_session
 from auth.deps import CurrentUser, get_current_user, require_2fa
+from auth.err import respond
+from auth.ports.authz import RequireLevel
 from auth.schemas import (
     AuthTokenData,
     MessageResponse,
@@ -28,10 +32,6 @@ from auth.schemas import (
     PasskeyRegistrationOptionsResponse,
 )
 from auth.service_verify import check_code_rate_limit
-from auth.client_ip import client_ip
-from auth.common import ApiResp
-from auth.err import respond
-from auth.ports.authz import RequireLevel
 
 router = APIRouter(prefix="/auth/passkey", tags=["auth-passkey"])
 

@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from auth import service_2fa, service_auth
+from auth.common import ApiResp
+from auth.db.repo import get_or_raise
 from auth.db.session import get_auth_session
 from auth.deps import (
     CurrentUser,
@@ -25,6 +27,7 @@ from auth.deps import (
     get_email_provider,
     get_sms_provider,
 )
+from auth.err import BizError, CommonErr, respond
 from auth.errors import AuthErr
 from auth.models import User, UserOAuth
 from auth.providers.base import EmailProvider, SmsProvider
@@ -43,9 +46,6 @@ from auth.service_verify import (
     create_email_verification,
     create_phone_verification,
 )
-from auth.common import ApiResp
-from auth.db.repo import get_or_raise
-from auth.err import BizError, CommonErr, respond
 
 router = APIRouter(prefix="/auth/settings", tags=["auth-settings"])
 

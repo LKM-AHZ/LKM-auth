@@ -29,17 +29,17 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
+from auth.config import settings
+from auth.db.base import expires_at, now_iso
+from auth.db.repo import consume_once, get_or_raise
+from auth.db.repository import DbSession
+from auth.err import BizError
 from auth.errors import AuthErr
 from auth.models import PasskeyChallenge, PasskeyCredential, User
 from auth.repository import (
     PasskeyChallengeRepository,
     PasskeyCredentialRepository,
 )
-from auth.config import settings
-from auth.db.base import expires_at, now_iso
-from auth.db.repo import consume_once, get_or_raise
-from auth.db.repository import DbSession
-from auth.err import BizError
 
 _CHALLENGE_TTL_MINUTES = settings.passkey_challenge_ttl_minutes
 

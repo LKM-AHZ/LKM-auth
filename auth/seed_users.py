@@ -28,9 +28,9 @@ from collections.abc import Awaitable, Callable
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from auth import bloom
 from auth.db.session import new_auth_session
 from auth.models import Profile, User
-from auth import bloom
 
 _SEED_PASSWORD_SENTINEL = "!seed-only-no-login"
 

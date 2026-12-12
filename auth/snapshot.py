@@ -50,7 +50,6 @@ import auth.bloom as bloom
 import auth.singleflight as singleflight
 import auth.user_cache as user_cache
 from auth import user_http
-from auth.models import Profile, User
 from auth.config import settings
 from auth.contracts import (
     USER_SNAPSHOT_FIELDS,
@@ -61,6 +60,7 @@ from auth.contracts import (
 )
 from auth.contracts import profile_info_from_snap as profile_info_from_snap
 from auth.metrics import user_snap_singleflight_total
+from auth.models import Profile, User
 
 logger = logging.getLogger("lkm.auth.snapshot")
 

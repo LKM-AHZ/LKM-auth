@@ -7,11 +7,11 @@ import uuid
 from typing import Any
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.models import ChatBan, Profile, ChatAccountLink, User
 from auth.db.base import now_iso
+from auth.models import ChatAccountLink, ChatBan, Profile, User
 
 SEARCH_LIMIT_MAX = 50
 

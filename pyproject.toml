@@ -65,6 +65,16 @@ ignore = [
     "ANN401",  # ORM/stub 边界刻意用 Any
 ]
 
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI 的依赖注入就是「在参数默认值里调用工厂」，B008 对这一 idiom 是误报。
+# 与 LKM-service/pyproject.toml 的同名段保持一致（CI 跨仓扫描 auth 时用的是那边那份）。
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Security",
+    "fastapi.Query", "fastapi.Path", "fastapi.Header",
+    "fastapi.Cookie", "fastapi.Body", "fastapi.Form", "fastapi.File",
+    "auth.ports.authz.RequireLevel",
+]
+
 [tool.ruff.format]
 quote-style = "double"
 

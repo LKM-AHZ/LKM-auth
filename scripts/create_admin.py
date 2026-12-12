@@ -17,11 +17,11 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from auth import bloom
+from auth.config import settings
 from auth.db.session import dispose_auth_engine, new_auth_session
 from auth.entities import Profile, User
 from auth.seams import hashpwd, verifypwd
-from auth import bloom
-from auth.config import settings
 from auth.secrets import reveal
 
 _USAGE = (

@@ -17,13 +17,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from auth import bloom
+from auth.config import settings
+from auth.db.base import now_iso
 from auth.db.session import dispose_auth_engine, new_auth_session
 from auth.entities import TOTP, Profile, RecoveryCode, RefreshToken, User
 from auth.schemas import Password
 from auth.seams import hashpwd
-from auth import bloom
-from auth.config import settings
-from auth.db.base import now_iso
 from auth.secrets import reveal
 
 _PASSWORD_ADAPTER: TypeAdapter[str] = TypeAdapter(Password)

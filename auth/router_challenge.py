@@ -24,8 +24,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth import challenge as challenge_service
 from auth.channels import channel_for
+from auth.client_ip import client_ip
+from auth.common import ApiResp
+from auth.config import settings
 from auth.db.session import get_auth_session
 from auth.deps import require_device_id
+from auth.err import respond
 from auth.schemas import (
     ChallengeCreate,
     ChallengeFactorSubmit,
@@ -35,10 +39,6 @@ from auth.schemas import (
     MessageResponse,
 )
 from auth.service_verify import check_code_rate_limit
-from auth.client_ip import client_ip
-from auth.common import ApiResp
-from auth.config import settings
-from auth.err import respond
 
 router = APIRouter(prefix="/auth/challenge", tags=["auth-challenge"])
 

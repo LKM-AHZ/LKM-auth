@@ -24,9 +24,9 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from auth import redis as redis_client
 from auth.db.init import is_auth_db_initialized
 from auth.db.session import get_auth_engine
-from auth import redis as redis_client
 
 logger = logging.getLogger("lkm.auth.health")
 

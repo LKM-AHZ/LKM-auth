@@ -15,11 +15,22 @@ from sqlalchemy.orm import selectinload
 
 from auth.account_state import lock_is_active
 from auth.admission import admission_is_active
+from auth.config import is_test_env
+from auth.contracts import CurrentUser
 from auth.db.session import get_auth_session
+from auth.err import BizError, CommonErr
 from auth.errors import AuthErr
 from auth.models import User
+from auth.ports.authz import _bearer_token, _parse_bearer, assert_mfa_trusted
 from auth.providers.base import EmailProvider, SmsProvider
 from auth.providers.console import ConsoleEmailProvider, ConsoleSmsProvider
+from auth.rbac_roles import (
+    SSD_CONSTRAINTS,
+    activated_roles,
+    authorized_roles,
+    satisfies_constraints,
+    session_roles_claim,
+)
 from auth.repository import UserRoleRepository
 from auth.security import decode_access_token
 from auth.service_authz import (
@@ -30,17 +41,6 @@ from auth.service_authz import (
     CAUSE_SESSION_REVOKED,
 )
 from auth.token_revocation import is_jti_blocked, token_version_is_stale
-from auth.config import is_test_env
-from auth.contracts import CurrentUser
-from auth.err import BizError, CommonErr
-from auth.ports.authz import _bearer_token, _parse_bearer, assert_mfa_trusted
-from auth.rbac_roles import (
-    SSD_CONSTRAINTS,
-    activated_roles,
-    authorized_roles,
-    satisfies_constraints,
-    session_roles_claim,
-)
 
 logger = logging.getLogger(__name__)
 

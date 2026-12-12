@@ -40,7 +40,12 @@ from auth.admin_session import (
     create_admin_access_token,
     decode_admin_access,
 )
+from auth.client_ip import client_ip
+from auth.config import settings
+from auth.db.base import now_iso
+from auth.db.repo import consume_once, get_or_raise
 from auth.db.session import get_auth_session
+from auth.err import BizError, CommonErr, resp_json
 from auth.errors import AuthErr
 from auth.limits import (
     ADMIN_LOGIN_IP_MAX,
@@ -51,6 +56,15 @@ from auth.limits import (
     REFRESH_WINDOW_SECONDS,
 )
 from auth.models import RefreshToken, User
+from auth.rbac_roles import (
+    KNOWN_ROLES,
+    SSD_CONSTRAINTS,
+    activated_roles,
+    authorized_roles,
+    role_closure,
+    satisfies_constraints,
+    session_roles_claim,
+)
 from auth.repository import RevokedAccessTokenRepository, UserRoleRepository
 from auth.security import PASSWORD_MAX_LENGTH, dummy_verify, verifypwd
 from auth.service_2fa import verify_user_totp
@@ -63,20 +77,6 @@ from auth.service_authz import authorize_user
 from auth.service_roles import list_user_roles, list_users_for_role, set_user_role
 from auth.service_verify import check_code_rate_limit
 from auth.token_revocation import block_payload_jti, is_jti_blocked
-from auth.client_ip import client_ip
-from auth.config import settings
-from auth.db.base import now_iso
-from auth.db.repo import consume_once, get_or_raise
-from auth.err import BizError, CommonErr, resp_json
-from auth.rbac_roles import (
-    KNOWN_ROLES,
-    SSD_CONSTRAINTS,
-    activated_roles,
-    authorized_roles,
-    role_closure,
-    satisfies_constraints,
-    session_roles_claim,
-)
 
 router = APIRouter(prefix="/admin/auth", tags=["admin-auth"])
 _LEGACY_COOKIE_PATH = f"/{settings.api_prefix.strip('/')}"

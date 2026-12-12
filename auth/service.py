@@ -6,14 +6,14 @@ from contextlib import suppress
 from fastapi.responses import StreamingResponse
 
 from auth import events
-from auth.errors import AuthErr
-from auth.models import Profile, User
-from auth.repository import ProfileRepository
-from auth.schemas import ProfileInfo, ProfileUpdate
 from auth.config import settings
 from auth.db.repo import get_or_raise
 from auth.db.repository import DbSession
 from auth.err import BizError
+from auth.errors import AuthErr
+from auth.models import Profile, User
+from auth.repository import ProfileRepository
+from auth.schemas import ProfileInfo, ProfileUpdate
 from auth.storage.base import Readable
 from auth.storage.errors import StorageErr
 from auth.storage.factory import get_storage_for_settings as _get_storage

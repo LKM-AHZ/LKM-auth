@@ -13,8 +13,7 @@ from typing import Any
 from sqlalchemy import JSON, Boolean, ForeignKey, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from auth.db.base import AuthBase
-from auth.db.base import UTCDateTime, UUIDPrimaryKeyMixin, now_iso
+from auth.db.base import AuthBase, UTCDateTime, UUIDPrimaryKeyMixin, now_iso
 
 
 class OAuthClient(UUIDPrimaryKeyMixin, AuthBase):

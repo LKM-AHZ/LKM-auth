@@ -5,10 +5,10 @@ from typing import Any, cast
 
 import httpx
 
-from auth.errors import AuthErr
-from auth.providers.oauth import OAuthUserInfo, register_provider
 from auth.config import settings
 from auth.err import BizError
+from auth.errors import AuthErr
+from auth.providers.oauth import OAuthUserInfo, register_provider
 from auth.secrets import reveal
 
 logger = logging.getLogger(__name__)

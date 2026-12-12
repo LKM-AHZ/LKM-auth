@@ -1,4 +1,4 @@
-"""user_dim 离线宽表的 ETL 同步（M3.B0.2，填充腿）。
+"""user_dim 离线宽表的 ETL 同步。
 
 把 auth 源（``users`` + ``profiles`` 的登录锚字段）反范式物化进只读离线宽表
 ``core.db.user_dim.UserDim``（B0.1 建表）。**OFFLINE-ONLY**：本模块只**写**
@@ -9,33 +9,6 @@
 ``UserDim`` 在业务库，二者不在同一 PG → 本模块的每个入口都接收**一对会话**
 ``(source_db, target_db)``：源读一律走 ``source_db``（auth），目标写一律走 ``target_db``
 （业务）。绝不在单会话里跨库 join（拆库前融合态下曾可行，拆库后必 UndefinedTable）。
-
-为什么放在 auth 包内（数据源 owner 侧）而非 ``app/db/`` 或 ``app/core/``：
-- 本 ETL 必须读 ``User``/``Profile``（源属 auth）。放 ``app/db`` 会被 import-linter 契约二
-  （db 层不反向依赖业务模块）拦下；放 ``app/core`` 触发契约一（core 不依赖业务模块）。
-  放 auth 自身（auth 读自己的源 + 写 db 层离线副本）恰好都合法：modules→db、auth→auth
-  均无障碍（与 blog/files 的 ``<module>/tasks.py`` 自开会话的落位同范式）。B0.1 把*表*
-  放 db/ 是为零新增 db→业务边；*ETL*（有意依赖 auth 源）落 auth，职责分归源 owner。
-
-批量/命令计数硬性质（M3.3 roadmap）：**纯批式、绝无 per-row N+1**。每个操作 DB 命令数
-与受影响用户数 ``N`` **无关（常数）**：
-- ``sync_dim_for_ids``：1 条批量源读（``User`` LEFT JOIN ``Profile``，``WHERE id IN``，
-  走 ``source_db``）+ 1 条批量 ``INSERT ... ON CONFLICT(user_id) DO UPDATE``（Postgres 真
-  upsert；走 ``target_db``）＝ **2 条常数命令**，与给多少个 id 无关。
-- ``reconcile_user_dim_incremental``：2 条轻量扫描候选（auth：``(id, updated_at)`` 全量；
-  业务：``(user_id, sync_ts)`` 全量）+ 命中时的 2 条（窗口内源读 + upsert）＝ **4 条常数
-  命令 / 拍**（无命中则 2 条）。跨库无法 join 比较，改为两次轻量扫描后在进程内求差集，
-  故每拍内存为 O(用户数) 的 ``(int, datetime)`` 轻元组（非整行），命令数仍与 N 无关。
-
-新鲜度与 crash-safety 的责任分界（同 A6/A7 盲区：**Profile 单独变更不 bump
-``users.updated_at``**，见 task/`member_avatar`/`content_service` 注释）：
-- **Event 驱动（单用户，实时）**：A7 已把 ``user.updated/banned/session_revoke`` 投递到
-  jobs worker，``invalidate_user_snap`` 在**失效在线缓存的同时**调 ``refresh_user_dim``
-  刷新该用户的 dim 行 → 改 User **或改 Profile** 都会把最新源摊进 dim（B0.3 读龄最新）。
-  这是**新鲜度主路**，不能只靠 ``updated_at > sync_ts`` 谓词（那会漏 Profile-only 改动）。
-- **周期增量对账（批式 crash-safety 网，低频）**：仅按 ``users.updated_at > dim.sync_ts``
-  扫（净 User 列改动；Profile-only 已在事件主路兜住）——爬 worker 崩溃/事件丢后的补洞，
-  便宜、批式、恒命令数，非新鲜度主路。
 """
 
 from __future__ import annotations
@@ -50,9 +23,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.models import Profile, User
 from auth.db.base import now_iso
 from auth.db.user_dim import UserDim
+from auth.models import Profile, User
 
 logger = logging.getLogger("lkm.auth.user_dim_sync")
 

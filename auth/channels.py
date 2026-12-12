@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from auth.deps import get_email_provider, get_sms_provider
+from auth.err import BizError, CommonErr
 from auth.models import User
 from auth.service_verify import (
     consume_email_code,
@@ -22,7 +23,6 @@ from auth.service_verify import (
     create_email_verification,
     create_phone_verification,
 )
-from auth.err import BizError, CommonErr
 
 
 class CodeSender(Protocol):

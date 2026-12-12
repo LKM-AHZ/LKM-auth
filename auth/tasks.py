@@ -243,9 +243,9 @@ async def purge_revoked_access_tokens() -> None:
     靠 ``ex`` 自洁，本表没有 TTL —— 过期行不删会无界累积，故按 ``expires_at`` 周期清理。
     函数级 import，避免 worker 冷启动拉整棵 auth/db 树。
     """
+    from auth.db.base import now_iso
     from auth.db.session import new_auth_session
     from auth.repository import RevokedAccessTokenRepository
-    from auth.db.base import now_iso
 
     async with await new_auth_session() as db:
         removed = await RevokedAccessTokenRepository(db).purge_expired(now=now_iso())

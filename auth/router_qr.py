@@ -20,13 +20,13 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from auth.contracts import CurrentUser
 from auth.db.session import get_auth_session
 from auth.deps import get_current_user, require_device_id
+from auth.err import BizError, CommonErr
 from auth.models import AuthQrSession, User
 from auth.schemas import QrCreate
 from auth.service_auth import issue_session_tokens
-from auth.contracts import CurrentUser
-from auth.err import BizError, CommonErr
 
 router = APIRouter(prefix="/auth/qr", tags=["auth-qr"])
 

@@ -1,20 +1,4 @@
-"""user id 白名单位图的全量预热（蓝图 §5.6）。
-
-**为什么需要预热**：`app/core/bloom.py` 的位图是 ``user:snap`` 的 id **白名单**——「不在位图里」
-被解读为「该 id 从未存在」并直接短路。这只有在位图**完整**（每个合法 id 都被 ``add`` 过）时才成立。
-增量靠「建号即 add」（``auth.service_auth.create_user_with_profile`` 等），存量靠本模块。
-
-**为什么只增不重建**：布隆不可删，但已删除用户的 id 留在位图里是无害的——``might_contain`` 返
-``True`` → 落回真实查找 → 由负值缓存兜。故这里只做单调追加，重跑幂等，不需要双缓冲/换键。
-
-**门禁**：预热**完整成功**后才 :func:`bloom.mark_seeded`（带 TTL）。未预热/打标记失败/扫到空库 →
-不打标记，读取侧（:func:`bloom.definitely_absent`）就整段不生效——拿一份可能残缺的位图去拒绝
-用户是最坏结果，宁可漏拦。
-
-**完整性的兜底**：``add_many`` 返回实际写入数，任何一块写入失败即**不打标记**并提前返回。
-
-会话工厂做成模块级可替换（同 ``auth.user_dim_sync._session_factory`` / ``auth.seed_users``），
-便于测试把预热会话指到测试专属 auth 库。
+"""user id 白名单位图的全量预热
 """
 
 from __future__ import annotations
@@ -26,9 +10,9 @@ from collections.abc import Awaitable, Callable
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from auth import bloom
 from auth.db.session import new_auth_session
 from auth.models import User
-from auth import bloom
 
 logger = logging.getLogger("lkm.auth.bloom_seed")
 

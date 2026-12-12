@@ -4,6 +4,10 @@ import hashlib
 import uuid
 from typing import Any
 
+from auth.config import settings
+from auth.db.repo import consume_once, isolated_update
+from auth.db.repository import DbSession
+from auth.err import BizError
 from auth.errors import AuthErr
 from auth.models import TOTP, RecoveryCode, TempTokenUsage, User
 from auth.repository import (
@@ -25,10 +29,6 @@ from auth.security import (
     verify_totp,
 )
 from auth.service_auth import issue_session_tokens, log_audit
-from auth.config import settings
-from auth.db.repo import consume_once, isolated_update
-from auth.db.repository import DbSession
-from auth.err import BizError
 
 _TOTP_MAX_FAILED = settings.totp_max_failed_attempts
 # 恢复码暴力尝试上限（对齐 TOTP 的失败锁定）
