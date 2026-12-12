@@ -52,6 +52,8 @@ from auth import (
 )
 from auth.apm import init_sentry
 from auth.config import settings
+from auth.http_metrics import exporter as metrics_exporter
+from auth.http_metrics import install as install_http_metrics
 from auth.db.init import init_auth_db
 from auth.db.session import dispose_auth_engine, dispose_engine
 from auth.err import BizError, map_err, resp_json
@@ -154,7 +156,8 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     # notify_failed_total，且刻意不挂 /metrics（见 create_auth_app 说明）——快照交给 API 进程代报。
     metrics_relay.start_publisher()
     try:
-        yield
+        async with metrics_exporter():
+            yield
     finally:
         # 收尾 schema 初始化 task：不取消它会继续访问下面已释放的引擎/连接池
         init_db_task.cancel()
@@ -206,6 +209,7 @@ def create_auth_app() -> FastAPI:
     application.include_router(health_auth.router)
     application.include_router(router_jwks.router)
 
+    install_http_metrics(application)
     return application
 
 

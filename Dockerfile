@@ -44,4 +44,4 @@ USER lkm
 
 EXPOSE 8001
 # 独立 AUTH 进程：认证、用户资料、内部身份读面、JWKS 与健康检查。
-CMD ["sh", "-c", "exec uvicorn auth.main:app --host ${LKM_AUTH_HOST:-0.0.0.0} --port ${LKM_AUTH_PORT:-8001}"]
+CMD ["python", "-m", "auth.main"]

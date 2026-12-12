@@ -468,6 +468,8 @@ class Settings(BaseSettings):
     metrics_enabled: bool = True
     # /metrics 暴露根路径（不经 api_prefix，供 Prometheus 探抓）
     metrics_endpoint: str = "/metrics"
+    # Internal rate-only exporter; the public auth API has no /metrics route.
+    metrics_port: int = Field(default=0, ge=0, le=65535)
     # 跨进程指标中继周期（秒）：非 API 进程多久把本进程指标快照写进一次 Redis
     metrics_relay_interval_s: float = 15.0
 
