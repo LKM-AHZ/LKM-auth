@@ -8,7 +8,9 @@ requires-python = ">=3.13"
 dependencies = [
     "pydantic[email]>=2.13.4",
     "fastapi[standard]>=0.139.2",
-    "sqlalchemy>=2.0.0",
+    # auth 全量走 async engine（auth/db/session.py 的 create_async_engine），
+    # sqlalchemy.ext.asyncio 硬依赖 greenlet —— 不带 [asyncio] extra 会在导入期直接 ImportError。
+    "sqlalchemy[asyncio]>=2.0.0",
     "pydantic-settings>=2.0.0",
     "pyjwt[crypto]>=2.9.0",
     "cryptography>=43.0.0",
@@ -47,6 +49,10 @@ dev = [
 pythonpath = ["."]
 python_functions = ["test_*", "should_*"]
 asyncio_mode = "auto"
+markers = [
+    "integration: 需真实 Redis 的集成测试，默认排除，用 `uv run pytest -m integration` 显式运行",
+]
+addopts = ["-m", "not integration"]
 
 [tool.ruff]
 line-length = 88
@@ -74,6 +80,10 @@ extend-immutable-calls = [
     "fastapi.Cookie", "fastapi.Body", "fastapi.Form", "fastapi.File",
     "auth.ports.authz.RequireLevel",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# 与 LKM-service/pyproject.toml 同款：测试函数不强制返回类型标注。
+"tests/**/*.py" = ["ANN"]
 
 [tool.ruff.format]
 quote-style = "double"
