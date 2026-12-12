@@ -56,6 +56,7 @@ async def _create_auth_all() -> None:
     """
     from auth import register_models
     from auth.db.base import auth_metadata
+    from auth.db.chat_accounts import CHAT_ACCOUNT_RENAME_SQL, CHAT_ACCOUNT_VIEW_SQL
     from auth.db.session import get_auth_engine
 
     register_models()
@@ -65,7 +66,9 @@ async def _create_auth_all() -> None:
         # 在应用连接的 `statement_timeout`（默认 30s）下可能被误杀。
         await conn.execute(sa.text("SET LOCAL statement_timeout = 0"))
         await ensure_shared_objects(conn)
+        await conn.execute(sa.text(CHAT_ACCOUNT_RENAME_SQL))
         await conn.run_sync(auth_metadata.create_all)
+        await conn.execute(sa.text(CHAT_ACCOUNT_VIEW_SQL))
         # create_all 不会修改已有 profiles 表；默认 Compose 也需补列并修复旧建号角色。
         await conn.execute(
             sa.text(

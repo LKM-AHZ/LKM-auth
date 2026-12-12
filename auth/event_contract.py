@@ -173,7 +173,6 @@ EVENT_CONTRACTS: dict[str, EventContract] = {
         _cron("purge_stale_view_logs", RKEY_CLEANUP),
         _cron("expire_exam_attempts", RKEY_CLEANUP),
         _cron("fanout_feed_items", RKEY_RECONCILE),
-        _cron("reconcile_blog_repos", RKEY_RECONCILE),
         _cron("reconcile_content_counts", RKEY_RECONCILE),
         _cron("reconcile_content_counts_full", RKEY_RECONCILE),
         _cron("expire_qa_bounties", RKEY_CLEANUP),

@@ -188,10 +188,9 @@ async def mint_bot_sso_ticket(
 async def verify_password_via_seam(
     username: str, password: str
 ) -> dict[str, Any] | None:
-    """校验一组 Basic 凭证，返回 ``{"user_id", "username"}``；**权威否答返回 None**。
+    """校验一组用户名密码凭证，返回 ``{"user_id", "username"}``；**权威否答返回 None**。
 
-    拆库后业务库无 users 表，git HTTP-Basic 的验密只能经 auth 内部端点完成（blog git_http
-    消费）。None 表示「用户不存在／无密码／口令不匹配」这类权威否答，调用方按未认证收场；
+    拆库后凭证只能经 auth 内部端点校验。None 表示「用户不存在／无密码／口令不匹配」这类权威否答，调用方按未认证收场；
     **缝不可用/畸形则抛 ``BizError(UNAVAILABLE)``**（fail-closed）——凭证校验拿不到真值时
     必须拒绝，绝不能回落业务库直查（那里没有该表）或放行。
 

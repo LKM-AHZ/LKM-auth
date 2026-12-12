@@ -27,6 +27,8 @@ from auth import (
     router_authz,
     router_bot_sso,
     router_challenge,
+    router_centrifugo,
+    router_chat_export,
     router_develop,
     router_internal_tinode,
     router_internal_verify,
@@ -115,6 +117,8 @@ _AUTH_ROUTERS = [
     admin_router.router,  # S5-A2 Step0：后台 admin 会话写面（auth 域自足版，DB=独立 auth 库）
     router_2fa.router,
     router_challenge.router,
+    router_centrifugo.router,
+    router_chat_export.router,
     router_authz.router,
     router_permission_admin.router,
     router_platform_accounts.router,

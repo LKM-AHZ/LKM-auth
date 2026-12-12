@@ -10,12 +10,15 @@
 
 from __future__ import annotations
 
+import base64
 import datetime
 import uuid
 from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.dialects.postgresql import insert
+from auth.config import settings
 
 from auth.models import ChatBan, Profile, TinodeLink, User
 from auth.db.base import now_iso
@@ -26,7 +29,7 @@ SEARCH_LIMIT_MAX = 50
 def bare_uid(raw: str) -> str:
     """``usrAbC`` → ``AbC``（映射表存的是桥回调给的裸 uid）。"""
     value = raw.strip()
-    return value[3:] if value.startswith("usr") else value
+    return value[3:] if value.startswith("usr") and len(value) not in {11, 22} else value
 
 
 def _escape_like(value: str) -> str:
@@ -109,6 +112,21 @@ async def profiles_by_user_ids(
     return [_user_row(row) for row in rows]
 
 
+async def ensure_chat_account(db: AsyncSession, user_id: uuid.UUID) -> TinodeLink:
+    user = await db.get(User, user_id, with_for_update=True)
+    if user is None or user.is_locked or user.admission_status != "active":
+        raise ValueError("Chat account requires an active user")
+    link = await db.get(TinodeLink, user_id)
+    if link is None:
+        uid = base64.urlsafe_b64encode(user_id.bytes).decode().rstrip("=")
+        await db.execute(insert(TinodeLink).values(user_id=user_id, tinode_uid=uid)
+            .on_conflict_do_nothing(index_elements=[TinodeLink.user_id]))
+        link = await db.get(TinodeLink, user_id)
+    if link is None:
+        raise RuntimeError("Chat identity allocation failed")
+    return link
+
+
 async def resolve_uids(
     db: AsyncSession, user_ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, str]:
@@ -116,6 +134,11 @@ async def resolve_uids(
     ids = {user_id for user_id in user_ids if user_id}
     if not ids:
         return {}
+    if settings.chat_transport == "centrifugo":
+        active = list((await db.scalars(select(User.id).where(User.id.in_(ids),
+            User.is_locked.is_(False), User.admission_status == "active").order_by(User.id))).all())
+        for user_id in active:
+            await ensure_chat_account(db, user_id)
     rows = (
         await db.execute(
             select(TinodeLink.user_id, TinodeLink.tinode_uid).where(

@@ -1,7 +1,7 @@
 """AUTH 内部授权/升权/验密/审计 写缝（M3.B S2）：供业务进程经 HTTP 把“升权/升格/凭证校验/审计”交给 auth 权威。
 
 定位：auth 拆独立库后，业务进程不会再本地动 users/profiles；一切**身份状态的变更**（解锁考试、
-纳入成员）与**凭证校验**（blog git_http 等需要验密）都收口到 auth。本 router 只挂 ``/auth/internal``，
+纳入成员）与**凭证校验**（Bot 社区账号登录等场景）都收口到 auth。本 router 只挂 ``/auth/internal``，
 与 router_read 共用同一内部 Bearer 共享令牌（未配置即 fail-closed 401，不成公网面），并操作 auth 侧
 自持库会话——S5 拆库后统一走 ``get_auth_session``（auth 库），不再用业务 ``get_session``。
 
@@ -158,11 +158,10 @@ async def internal_verify_password(
     _auth: None = Depends(_require_internal_token),
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, object]:
-    """校验用户名+密码（凭证例外路径，如 blog/git_http）。返回 ``{"ok", "user_id", "username"}``。
+    """校验用户名+密码（内部社区账号登录）。返回 ``{"ok", "user_id", "username"}``。
 
     只读校验：不锁用户、不产生审计。仅当用户存在且凭据匹配返回 true，并一并回身份
-    ``user_id``/``username``——调用方（blog git push 的属主判定）需拿 id 与 ``series.owner_id``
-    比对，而身份读缝 ``auth.snapshot`` 刻意不含凭证列、走不了那条路。``ok=false`` 时两者为 null。
+    ``user_id``/``username``，供调用方建立已认证的会话。身份读缝 ``auth.snapshot`` 刻意不含凭证列、走不了那条路。``ok=false`` 时两者为 null。
     """
     user = (
         (await db.execute(select(User).where(User.username == body.username)))
