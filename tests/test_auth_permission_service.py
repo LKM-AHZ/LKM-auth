@@ -3,6 +3,8 @@
 import pytest
 
 from auth.models import PlatformAccount, Profile, RolePermission, User, UserRole
+from auth.permissions import DEFAULT_GRANTS
+from auth.seed_permissions import seed_permission_grants
 from auth.service_permissions import (
     check_role_permission,
     import_role_permissions,
@@ -27,7 +29,9 @@ async def test_platform_member_gets_member_points(auth_db):
         "bot.tool.member",
     )
     auth_db.add(
-        PlatformAccount(platform="discord", platform_user_id="1", role_name="platform:member")
+        PlatformAccount(
+            platform="discord", platform_user_id="1", role_name="platform:member"
+        )
     )
     await auth_db.commit()
 
@@ -111,6 +115,39 @@ def _make_user(account_level: str, role: str, username: str) -> User:
     )
     user.profile = Profile(role=role, nickname=username)
     return user
+
+
+@pytest.mark.parametrize(
+    ("level", "role", "platform_role"),
+    [
+        ("admin", "org_member", "platform:member"),
+        ("admin", "super_admin", "platform:admin"),
+        ("admin", "incubated_member", None),
+        ("admin", "content_reviewer", None),
+        ("admin", "content_publisher", None),
+        ("normal", "member", None),
+        ("local", "member", None),
+    ],
+)
+async def test_user_default_bot_message_permissions(
+    auth_db, level, role, platform_role
+):
+    await seed_permission_grants(auth_db)
+    user = _make_user(level, role, "bot-permissions")
+    auth_db.add(user)
+    await auth_db.commit()
+
+    snapshot = await resolve_user_permissions(
+        auth_db, user_id=user.id, selected_roles=None
+    )
+
+    message_points = {
+        point
+        for point in snapshot["permissions"]
+        if point.startswith(("bot.command.", "bot.tool."))
+    }
+    expected = set(DEFAULT_GRANTS[platform_role]) if platform_role else set()
+    assert message_points == expected
 
 
 async def test_user_selected_roles_narrow_permissions(auth_db):

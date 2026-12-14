@@ -101,11 +101,16 @@ BOT_DASHBOARD_PERMISSIONS = frozenset(
     point for point in ALL_PERMISSIONS if point.startswith("bot.dashboard.")
 )
 
-_BOT_MESSAGE_PERMISSIONS = frozenset(
+_BOT_MEMBER_PERMISSIONS = frozenset(
     {
         Permission.bot_command_member.value,
-        Permission.bot_command_admin.value,
         Permission.bot_tool_member.value,
+    }
+)
+
+_BOT_MESSAGE_PERMISSIONS = _BOT_MEMBER_PERMISSIONS | frozenset(
+    {
+        Permission.bot_command_admin.value,
         Permission.bot_tool_admin.value,
     }
 )
@@ -228,12 +233,11 @@ def _build_default_grants() -> dict[str, tuple[str, ...]]:
         merged = set(points)
         if role.startswith("admin:"):
             merged.update(extra)
+        if role == "admin:org_member":
+            merged.update(_BOT_MEMBER_PERMISSIONS)
         grants[role] = tuple(sorted(merged))
     grants["admin:super_admin"] = tuple(sorted(ALL_PERMISSIONS))
-    grants["platform:member"] = (
-        Permission.bot_command_member.value,
-        Permission.bot_tool_member.value,
-    )
+    grants["platform:member"] = tuple(sorted(_BOT_MEMBER_PERMISSIONS))
     grants["platform:admin"] = tuple(sorted(_BOT_MESSAGE_PERMISSIONS))
     return grants
 
