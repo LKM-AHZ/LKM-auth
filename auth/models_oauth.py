@@ -30,6 +30,9 @@ class OAuthClient(UUIDPrimaryKeyMixin, AuthBase):
     website: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # 业务库 files 的裸 uuid（授权应用图标）；auth 库不建物理外键。
     picture_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    public_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict, server_default="{}"
+    )
     redirect_uris: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     scopes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     # ponytail: 共享密钥明文入库——Connect 的 HMAC 与 confidential 客户端都要用它
@@ -64,14 +67,10 @@ class OAuthAuthCode(UUIDPrimaryKeyMixin, AuthBase):
     redirect_uri: Mapped[str] = mapped_column(String(500), nullable=False)
     scopes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     code_challenge: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    code_challenge_method: Mapped[str | None] = mapped_column(
-        String(10), nullable=True
-    )
+    code_challenge_method: Mapped[str | None] = mapped_column(String(10), nullable=True)
     # 发起授权的登录会话（refresh token id）：换码后签发的 OAuth 会话挂在该会话下，
     # 桌面「会话」页因此能展示 children。授权页无会话信息时为空。
-    parent_session_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, nullable=True
-    )
+    parent_session_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     expires_at: Mapped[datetime.datetime] = mapped_column(UTCDateTime, nullable=False)
     consumed_at: Mapped[datetime.datetime | None] = mapped_column(
         UTCDateTime, nullable=True

@@ -354,9 +354,7 @@ class Settings(BaseSettings):
     huawei_push_private_key: SecretStr = SecretStr("")
     huawei_push_category: str = "SUBSCRIPTION"
     huawei_push_test_message: bool = False
-    huawei_push_token_url: str = (
-        "https://oauth-login.cloud.huawei.com/oauth2/v3/token"
-    )
+    huawei_push_token_url: str = "https://oauth-login.cloud.huawei.com/oauth2/v3/token"
     huawei_push_api_base_url: str = "https://push-api.cloud.huawei.com/v3"
     huawei_push_token_ttl_s: int = 3600
 
@@ -409,6 +407,7 @@ class Settings(BaseSettings):
     files_notify_token: SecretStr = SecretStr("")
 
     # AUTH 读面 HTTP seam：单体单用户快照 miss 回填可跨进程改走 AUTH 读端点。
+    service_http_url: str = ""
     auth_http_url: str = ""
     auth_http_token: SecretStr = SecretStr("")
     auth_http_timeout_s: float = 3.0
