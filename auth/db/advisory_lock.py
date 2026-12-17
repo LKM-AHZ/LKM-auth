@@ -5,11 +5,11 @@ from __future__ import annotations
 import logging
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from typing import TYPE_CHECKING
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, func, select
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 @contextmanager
 def migration_guard(
     connection: Connection, *, key: int, timeout: float = 120,
-) -> Iterator[None]:
+) -> Generator[None]:
     """Hold a session lock across transactions and Alembic autocommit blocks."""
     if connection.dialect.name != "postgresql":
         raise RuntimeError("migration_guard requires PostgreSQL")
@@ -35,7 +35,7 @@ def migration_guard(
     try:
         while True:
             acquired = bool(connection.execute(
-                text("SELECT pg_catalog.pg_try_advisory_lock(:key)"), {"key": key}
+                select(func.pg_catalog.pg_try_advisory_lock(bindparam("key"))), {"key": key}
             ).scalar_one())
             # This ends SQLAlchemy's implicit transaction, but the session
             # advisory lock remains held on this exact database connection.
@@ -56,7 +56,7 @@ def migration_guard(
                 if connection.invalidated:
                     raise RuntimeError("migration lock connection was lost")
                 unlocked = connection.execute(
-                    text("SELECT pg_catalog.pg_advisory_unlock(:key)"), {"key": key}
+                    select(func.pg_catalog.pg_advisory_unlock(bindparam("key"))), {"key": key}
                 ).scalar_one()
                 connection.commit()
                 if not unlocked:

@@ -15,7 +15,7 @@ from sqlalchemy.orm import selectinload
 
 from auth.account_state import lock_is_active
 from auth.admission import admission_is_active
-from auth.config import is_test_env
+from auth.config import is_test_env, settings
 from auth.contracts import CurrentUser
 from auth.db.session import get_auth_session
 from auth.err import BizError, CommonErr
@@ -23,7 +23,10 @@ from auth.errors import AuthErr
 from auth.models import User
 from auth.ports.authz import _bearer_token, _parse_bearer, assert_mfa_trusted
 from auth.providers.base import EmailProvider, SmsProvider
+from auth.providers.cloud_sms import CloudSmsProvider
 from auth.providers.console import ConsoleEmailProvider, ConsoleSmsProvider
+from auth.providers.http_sms import HttpSmsProvider
+from auth.providers.smtp import SmtpEmailProvider
 from auth.rbac_roles import (
     SSD_CONSTRAINTS,
     activated_roles,
@@ -287,19 +290,17 @@ require_2fa = Depends(get_current_user_2fa)
 
 
 def get_sms_provider() -> SmsProvider:
-    """返回已配置的短信服务提供商。
-
-    仓库里目前**只有**测试用的 ConsoleSmsProvider（把脱敏验证码写日志），没有任何真实网关
-    实现，也没有读取 ``LKM_SMS_PROVIDER`` 的装配代码（该名字此前只出现在下面的报错文本里）。
-    故非测试环境一律 fail-closed：绝不退回 console（那等于把验证码写进生产日志）。
-    """
-    if is_test_env():
+    """测试可用 console，生产只装配真实网关。"""
+    selected = settings.sms_provider
+    if selected == "auto":
+        selected = "console" if is_test_env() else "http"
+    if selected == "console":
+        if not is_test_env():
+            raise RuntimeError("Console SMS provider is test-only")
         return ConsoleSmsProvider()
-    raise RuntimeError(
-        "No SMS provider available: only the test-only ConsoleSmsProvider is implemented and "
-        "no real gateway is wired (nothing reads LKM_SMS_PROVIDER). "
-        "Implement/register one under auth/providers/ before enabling SMS flows."
-    )
+    if selected in {"aliyun", "tencent"}:
+        return CloudSmsProvider(settings, selected)
+    return HttpSmsProvider(settings)
 
 
 def require_device_id(
@@ -320,15 +321,12 @@ def require_device_id(
 
 
 def get_email_provider() -> EmailProvider:
-    """返回已配置的邮件服务提供商。
-
-    与 :func:`get_sms_provider` 同：只有测试用 ConsoleEmailProvider，非测试环境 fail-closed，
-    报错文本不再指向一个无人读取的环境变量。
-    """
-    if is_test_env():
+    """测试可用 console，生产只装配 SMTP。"""
+    selected = settings.email_provider
+    if selected == "auto":
+        selected = "console" if is_test_env() else "smtp"
+    if selected == "console":
+        if not is_test_env():
+            raise RuntimeError("Console email provider is test-only")
         return ConsoleEmailProvider()
-    raise RuntimeError(
-        "No Email provider available: only the test-only ConsoleEmailProvider is implemented "
-        "and no real mail gateway is wired (nothing reads LKM_EMAIL_PROVIDER). "
-        "Implement/register one under auth/providers/ before enabling email flows."
-    )
+    return SmtpEmailProvider(settings)

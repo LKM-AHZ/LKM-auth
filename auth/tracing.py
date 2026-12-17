@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from typing import Any
 from weakref import WeakSet
 
@@ -180,7 +180,7 @@ def extract_context(carrier: dict[str, str]) -> Any:
 @contextlib.contextmanager
 def consume_span(
     properties: dict[str, str], topic: str, subscription: str
-) -> Iterator[Any]:
+) -> Generator[Any]:
     """消费一条消息的 span：从 properties 续父链，标注 topic/subscription。"""
     ctx = extract_context(properties)
     with tracer("lkm.messaging").start_as_current_span(

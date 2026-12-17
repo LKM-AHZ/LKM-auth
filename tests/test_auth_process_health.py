@@ -32,7 +32,8 @@ async def test_auth_entry_imports_and_app_assembles() -> None:
     paths = {r.path for r in health_auth.router.routes if isinstance(r, APIRoute)}
     assert {"/liveness", "/readiness"} <= paths
     # auth 域每个 router 都被聚合进了本进程装配清单
-    assert len(auth.main._AUTH_ROUTERS) == 21
+    assert len(auth.main._AUTH_ROUTERS) == 22
+    assert auth.main.router_messages.router in auth.main._AUTH_ROUTERS
 
 
 async def test_liveness_returns_ok_without_external_deps(auth_client) -> None:

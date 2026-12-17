@@ -21,6 +21,7 @@ worker.py 不再手写 handler 表。
   （DAG/重试/回填，``app/flows/user_dim.py``）；触发失败 **fail-open 回落直调**，保证对账不漏跑。
 """
 
+import importlib
 import inspect
 import logging
 import uuid
@@ -143,7 +144,8 @@ async def _trigger_prefect_flow(deployment: str, parameters: dict[str, Any]) -> 
         if token:
             os.environ["PREFECT_API_KEY"] = token
 
-        from prefect.deployments import run_deployment
+        # Prefect is an optional workflow runtime; failed loading uses the fallback below.
+        run_deployment = importlib.import_module("prefect.deployments").run_deployment
 
         carrier: dict[str, str] = {}
         tracing.inject_context(carrier)

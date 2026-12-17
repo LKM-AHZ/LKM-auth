@@ -60,6 +60,7 @@ target-version = "py313"
 extend-exclude = ["alembic"]
 
 [tool.ruff.lint.isort]
+known-third-party = ["alembic"]
 known-first-party = ["auth"]
 
 [tool.ruff.lint]

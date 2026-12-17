@@ -79,6 +79,35 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
 
+    # 出站认证消息。auto 在测试环境使用 console，其余环境选择真实传输。
+    email_provider: Literal["auto", "smtp", "console"] = "auto"
+    sms_provider: Literal["auto", "http", "aliyun", "tencent", "console"] = "auto"
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_from: str = ""
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_security: Literal["starttls", "ssl", "plain"] = "starttls"
+    smtp_timeout_s: float = Field(default=10, gt=0, le=120)
+    sms_http_url: str = ""
+    sms_http_token: SecretStr = SecretStr("")
+    sms_http_timeout_s: float = Field(default=10, gt=0, le=120)
+
+    sms_aliyun_access_key_id: str = ""
+    sms_aliyun_access_key_secret: SecretStr = SecretStr("")
+    sms_aliyun_sign_name: str = ""
+    sms_aliyun_code_template: str = ""
+    sms_aliyun_alert_template: str = ""
+    sms_aliyun_code_param: str = "code"
+    sms_aliyun_alert_param: str = "message"
+    sms_tencent_secret_id: str = ""
+    sms_tencent_secret_key: SecretStr = SecretStr("")
+    sms_tencent_app_id: str = ""
+    sms_tencent_sign_name: str = ""
+    sms_tencent_code_template: str = ""
+    sms_tencent_alert_template: str = ""
+    sms_tencent_region: str = "ap-guangzhou"
+
     # RBAC2 静态/动态职责分离策略：JSON 数组字符串（默认空 = 不限制）。
     # 解析与校验在 ``core.rbac_roles``（非法配置在 import 期抛 ValueError → 服务拒绝启动）。
     # 字段名 + ``env_prefix=LKM_`` 即 env 名，与 README 记载的部署契约一字不差。

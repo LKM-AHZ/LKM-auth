@@ -14,7 +14,7 @@ import random
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, cast
 
 from redis import WatchError
 
@@ -202,7 +202,7 @@ async def bump_collection_version(name: str) -> None:
     if client is None:
         return
     try:
-        await client.incr(make_key("ver", name))  # ty: ignore[invalid-await]  # Redis async API 的类型误报
+        await cast(Awaitable[Any], client.incr(make_key("ver", name)))
     except Exception:
         logger.debug("bump version skip name=%s", name)
 
@@ -232,7 +232,7 @@ async def cached_read[T](
     cached = await cache_get(key)
     if cached is not None:
         if cached == _NULL_MARKER:  # 空值标记：视为不存在，短窗口内不调 loader
-            return None  # ty: ignore[invalid-return-type]  # 空值标记：业务上"不存在"，返回 None
+            return cast(T, None)  # loader 的 T 含 None 时恢复空值标记
         return cached
 
     async def _load_and_fill() -> T:
@@ -241,7 +241,7 @@ async def cached_read[T](
             cached2 = await cache_get(key)
             if cached2 is not None:
                 if cached2 == _NULL_MARKER:
-                    return None  # ty: ignore[invalid-return-type]  # 空值标记：业务上"不存在"
+                    return cast(T, None)
                 return cached2
             can_fill = held or not settings.cache_lock_enabled
             client = await redis_client.get_redis(key) if can_fill else None

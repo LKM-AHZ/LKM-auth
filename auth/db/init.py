@@ -38,9 +38,8 @@ def _run_auth_upgrade() -> None:
     lifespan 已运行的事件循环）：驱动 ``alembic.auth.ini`` → ``alembic/``，
     其 env.py 的 URL 取自 ``settings.auth_database_url``（async→sync 方言）。
     """
-    from alembic.config import Config
-
     from alembic import command
+    from alembic.config import Config
 
     repo_root = Path(__file__).resolve().parent.parent.parent
     cfg = Config(str(repo_root / "alembic.auth.ini"))

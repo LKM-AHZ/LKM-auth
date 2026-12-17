@@ -31,6 +31,7 @@ from auth import (
     router_develop,
     router_internal_verify,
     router_jwks,
+    router_messages,
     router_oauth,
     router_onboarding,
     router_open,
@@ -124,6 +125,7 @@ _AUTH_ROUTERS = [
     router_bot_sso.router,
     # bot 面板统一登录（代验密码）：bot 侧 login 直接打本端点，拆库部署漏挂会恒 404。
     router_internal_verify.router,
+    router_messages.router,
     router_oauth.router,
     router_onboarding.router,
     router_passkey.router,

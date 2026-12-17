@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -59,7 +59,7 @@ def install(app: FastAPI) -> None:
 
 
 @asynccontextmanager
-async def exporter() -> AsyncIterator[None]:
+async def exporter() -> AsyncGenerator[None]:
     # A separate listener avoids the public API's TrustedHost/CORS machinery
     # rejecting Prometheus DNS discovery targets addressed by their Pod IPs.
     if not settings.metrics_enabled or not settings.metrics_port:
