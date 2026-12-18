@@ -121,7 +121,7 @@ class ChallengeCreate(BaseModel):
     account: str = Field(..., min_length=1, max_length=200)
     device_name: str | None = Field(default=None, max_length=100)
     platform: str | None = Field(default=None, max_length=40)
-    primary_factor: str = Field(default="password", pattern="^(password|code)$")
+    primary_factor: str = Field(default="password", pattern="^(password|code|passkey)$")
 
 
 class ChallengeFactorRef(BaseModel):

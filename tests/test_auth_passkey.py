@@ -669,3 +669,21 @@ class TestChallengePasskeyFactor:
                 {"rawId": "x", "challenge_id": "y", "response": {}},
             )
         assert exc.value.errcode == AuthErr.PASSKEY_VERIFICATION_FAILED
+
+
+def test_challenge_create_schema_accepts_passkey_primary_factor():
+    """The route schema must admit every primary factor the engine registers.
+
+    The challenge engine (challenge._PRIMARY_FACTORS) has supported passkey as
+    a primary factor all along, but ChallengeCreate rejected it before the
+    request ever reached the engine — the documented "schema not yet opened" gap.
+    """
+    from pydantic import ValidationError
+
+    from auth.schemas import ChallengeCreate
+
+    payload = ChallengeCreate(account="pk", primary_factor="passkey")
+    assert payload.primary_factor == "passkey"
+
+    with pytest.raises(ValidationError):
+        ChallengeCreate(account="pk", primary_factor="iris")
