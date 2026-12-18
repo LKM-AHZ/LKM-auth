@@ -64,8 +64,6 @@ def client_info(client: OAuthClient) -> dict[str, Any]:
         "description": client.description,
         "home_uri": client.website,
         "scopes": list(client.scopes),
-        "picture": None,
-        "background": None,
     }
 
 
@@ -155,7 +153,11 @@ async def exchange_code(
 
 
 async def upsert_grant(
-    db: AsyncSession, user_id: uuid.UUID, client_id: str, scopes: list[str]
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    client_id: str,
+    scopes: list[str],
+    grant_type: int = 0,
 ) -> None:
     grant = await db.scalar(
         select(OAuthGrant).where(
@@ -163,9 +165,17 @@ async def upsert_grant(
         )
     )
     if grant is None:
-        db.add(OAuthGrant(user_id=user_id, client_id=client_id, scopes=scopes))
+        db.add(
+            OAuthGrant(
+                user_id=user_id,
+                client_id=client_id,
+                scopes=scopes,
+                grant_type=grant_type,
+            )
+        )
     else:
         grant.scopes = scopes
+        grant.grant_type = grant_type
         grant.updated_at = now_iso()
     await db.flush()
 
@@ -177,8 +187,9 @@ async def issue_client_tokens(
     scopes: list[str],
     *,
     parent_session_id: uuid.UUID | None = None,
+    grant_type: int = 0,
 ) -> dict[str, Any]:
-    await upsert_grant(db, user.id, client.client_id, scopes)
+    await upsert_grant(db, user.id, client.client_id, scopes, grant_type)
     access, refresh = await issue_session_tokens(
         db,
         user,
@@ -224,6 +235,7 @@ def redirect_with(
 
 
 # ── 提权（sudo）────────────────────────────────────────────────────────
+
 
 def sdk_challenge(challenge: AuthChallenge, *, step_remain: int) -> dict[str, Any]:
     """``SnAuthChallenge.fromJson`` 的必填形状。"""

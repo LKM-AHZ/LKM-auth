@@ -11,10 +11,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.db.base import now_iso
-from auth.models import ChatAccountLink, ChatBan, Profile, User
+from auth.models import ChatAccountLink, ChatBan, OnboardingProgress, Profile, User
 
 SEARCH_LIMIT_MAX = 50
-
 
 
 def _escape_like(value: str) -> str:
@@ -24,12 +23,17 @@ def _escape_like(value: str) -> str:
 def _user_row(row: Any) -> dict[str, Any]:
     return {
         "user_id": row.id,
+        "onboarding_completed": bool(row.onboarding_completed),
         "username": row.username,
         "nickname": row.nickname,
         "avatar": row.avatar,
         "role": row.role,
         "account_level": row.account_level,
         "chat_uid": row.chat_uid,
+        "bio": row.bio,
+        "contact_links": row.contact_links,
+        "active_badge": row.active_badge,
+        "activated_at": row.activated_at,
         "created_at": row.created_at,
         "updated_at": row.updated_at,
     }
@@ -38,15 +42,21 @@ def _user_row(row: Any) -> dict[str, Any]:
 _USER_SELECT = (
     select(
         User.id,
+        OnboardingProgress.completed.label("onboarding_completed"),
         User.username,
         User.account_level,
         User.created_at,
         User.updated_at,
+        User.activated_at,
+        Profile.bio,
+        Profile.contact_links,
+        Profile.active_badge,
         Profile.nickname,
         Profile.avatar,
         Profile.role,
         ChatAccountLink.chat_uid,
     )
+    .outerjoin(OnboardingProgress, OnboardingProgress.user_id == User.id)
     .outerjoin(Profile, Profile.user_id == User.id)
     .outerjoin(ChatAccountLink, ChatAccountLink.user_id == User.id)
 )

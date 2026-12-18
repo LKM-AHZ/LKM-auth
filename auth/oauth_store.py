@@ -19,6 +19,10 @@ from auth.models_oauth import OAuthClient, OAuthGrant
 def _row(grant: OAuthGrant, client: OAuthClient | None) -> dict[str, Any]:
     return {
         "client_id": grant.client_id,
+        "type": grant.grant_type,
+        "background_id": (client.public_metadata or {}).get("background_id")
+        if client
+        else None,
         "name": client.name if client is not None else grant.client_id,
         "description": client.description if client is not None else None,
         "website": client.website if client is not None else None,
@@ -35,12 +39,16 @@ async def list_user_grants(
     *,
     offset: int = 0,
     limit: int = 50,
+    app_type: int | None = None,
 ) -> list[dict[str, Any]]:
     rows = (
         await session.execute(
             select(OAuthGrant, OAuthClient)
             .join(OAuthClient, OAuthClient.client_id == OAuthGrant.client_id)
-            .where(OAuthGrant.user_id == user_id)
+            .where(
+                OAuthGrant.user_id == user_id,
+                *([OAuthGrant.grant_type == app_type] if app_type is not None else []),
+            )
             .order_by(OAuthGrant.updated_at.desc())
             .offset(offset)
             .limit(limit)
@@ -49,12 +57,17 @@ async def list_user_grants(
     return [_row(grant, client) for grant, client in rows]
 
 
-async def count_user_grants(session: AsyncSession, user_id: uuid.UUID) -> int:
+async def count_user_grants(
+    session: AsyncSession, user_id: uuid.UUID, *, app_type: int | None = None
+) -> int:
     total = await session.scalar(
         select(func.count())
         .select_from(OAuthGrant)
         .join(OAuthClient, OAuthClient.client_id == OAuthGrant.client_id)
-        .where(OAuthGrant.user_id == user_id)
+        .where(
+            OAuthGrant.user_id == user_id,
+            *([OAuthGrant.grant_type == app_type] if app_type is not None else []),
+        )
     )
     return int(total or 0)
 

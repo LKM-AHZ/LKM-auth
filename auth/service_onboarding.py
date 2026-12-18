@@ -61,6 +61,9 @@ async def set_onboarding_step(
     merged[str(step)] = data
     row.data = merged
     row.step = step
+    if step == ONBOARDING_LAST_STEP and not row.completed:
+        row.completed = True
+        await _notify_completed(db, user_id)
     await OnboardingProgressRepository(db).flush()
     return _to_state(row)
 
@@ -68,7 +71,20 @@ async def set_onboarding_step(
 async def mark_onboarding_skipped(db: DbSession, user_id: uuid.UUID) -> OnboardingState:
     """整体跳过引导并视为完成。"""
     row = await get_or_create_progress(db, user_id)
+    if not row.completed:
+        await _notify_completed(db, user_id)
     row.completed = True
     row.step = ONBOARDING_LAST_STEP
     await OnboardingProgressRepository(db).flush()
     return _to_state(row)
+
+
+async def _notify_completed(db: DbSession, user_id: uuid.UUID) -> None:
+    from auth.db.outbox import enqueue_outbox
+    from auth.messaging import RKEY_POINTS
+
+    await enqueue_outbox(
+        db,
+        RKEY_POINTS,
+        {"fn": "apply_point_event", "args": [str(user_id), "onboarding", str(user_id)]},
+    )

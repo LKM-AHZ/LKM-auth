@@ -159,6 +159,7 @@ async def internal_oauth_grants(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
     count: int = Query(default=0, description="非 0 时只回总数"),
+    type: int | None = Query(default=None, ge=0, le=1),
     _auth: None = Depends(_require_internal_token),
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, Any]:
@@ -166,9 +167,14 @@ async def internal_oauth_grants(
     from auth import oauth_store as store
 
     if count:
-        return {"count": await store.count_user_grants(db, user_id)}
-    rows = await store.list_user_grants(db, user_id, offset=offset, limit=limit)
-    return {"rows": rows, "count": await store.count_user_grants(db, user_id)}
+        return {"count": await store.count_user_grants(db, user_id, app_type=type)}
+    rows = await store.list_user_grants(
+        db, user_id, offset=offset, limit=limit, app_type=type
+    )
+    return {
+        "rows": rows,
+        "count": await store.count_user_grants(db, user_id, app_type=type),
+    }
 
 
 @router.post("/oauth/grants/{user_id}/{client_id}/scopes")

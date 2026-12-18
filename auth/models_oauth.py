@@ -10,7 +10,16 @@ import datetime
 import uuid
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, ForeignKey, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from auth.db.base import AuthBase, UTCDateTime, UUIDPrimaryKeyMixin, now_iso
@@ -92,6 +101,9 @@ class OAuthGrant(UUIDPrimaryKeyMixin, AuthBase):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     client_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    grant_type: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     scopes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime.datetime] = mapped_column(
         UTCDateTime, nullable=False, default=now_iso

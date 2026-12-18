@@ -61,7 +61,15 @@ async def authorize_info(
     client = await service_open.get_client(db, client_id)
     service_open.validate_redirect(client, redirect_uri)
     service_open.normalize_scopes(client, scope)
-    return service_open.client_info(client)
+    from auth.router_develop import resolved_app_info
+
+    artwork = await resolved_app_info(client)
+    return {
+        **service_open.client_info(client),
+        "scopes": service_open.normalize_scopes(client, scope),
+        "picture": artwork.get("picture"),
+        "background": artwork.get("background"),
+    }
 
 
 @router.post("/authorize")
@@ -179,4 +187,5 @@ async def connect_session(
         client,
         list(client.scopes),
         parent_session_id=parent.id if parent is not None else None,
+        grant_type=1,
     )
