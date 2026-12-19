@@ -80,8 +80,8 @@ async def mark_onboarding_skipped(db: DbSession, user_id: uuid.UUID) -> Onboardi
 
 
 async def _notify_completed(db: DbSession, user_id: uuid.UUID) -> None:
+    from auth.bus.topics import RKEY_POINTS
     from auth.db.outbox import enqueue_outbox
-    from auth.messaging import RKEY_POINTS
 
     await enqueue_outbox(
         db,

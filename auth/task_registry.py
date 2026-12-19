@@ -11,6 +11,8 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from auth.bus import topics as bus_topics
+
 logger = logging.getLogger("lkm.task_registry")
 
 # 单一事实源：subscription_name -> {fn: handler}
@@ -116,11 +118,11 @@ def _assert_subscription_carries(subscription: str, fn: str) -> None:
     判据 = 「订阅声明的 routing_keys」∩「契约允许承载该 fn 的 routing_key」非空。两侧的事实源
     分别是 ``messaging.SUBSCRIPTIONS`` 与 ``event_contract.EVENT_CONTRACTS``，本函数只做交叉。
     """
-    from auth import event_contract, messaging
+    from auth import event_contract
 
-    sub = messaging.SUBSCRIPTIONS.get(subscription)
+    sub = bus_topics.SUBSCRIPTIONS.get(subscription)
     if sub is None:
-        raise ValueError(f"订阅 {subscription!r} 未在 messaging.SUBSCRIPTIONS 登记")
+        raise ValueError(f"订阅 {subscription!r} 未在 auth.bus.topics.SUBSCRIPTIONS 登记")
     allowed = set(event_contract.EVENT_CONTRACTS[fn].routing_keys)
     if not allowed & set(sub.routing_keys):
         raise ValueError(

@@ -5,20 +5,6 @@ providers/security→db 拉整棵 auth 树，缩短 worker 启动路径。
 
 任务经 ``register_task`` 注册（§6.2），worker 启动时导入本模块即触发注册，
 worker.py 不再手写 handler 表。
-
-- 发送类（send_code / send_magic_link）注册到 send 订阅（send worker 进程消费）。
-- 快照失效类（invalidate_user_snap）注册到 user-invalidate 订阅（jobs/default worker
-  并行消费），绑定 auth 变更事件；consumer 退化到 ``core.user_cache.invalidate_user_snap``
-  = del + epoch bump 的反陈旧失效原语（A6/A7），天然幂等，绝不在失效侧写缓存值。
-- **B0.2 事件主路**：消费 auth 变更事件时，「失效在线缓存」的同时按单 user 刷新离线宽表
-  ``user_dim``（``user_dim_sync.refresh_user_dim_event``）。它自开独立会话、天然幂等、
-  正常跑；异常时**失效先于一切已完成**，dim 刷新仅记日志放行（离线副本可滞后一点，由
-  R 侧周期增量对账 ``reconcile_user_dim`` 兜回）——绝不让 ETL 的临时故障反过来影响在线
-  失效语义（B0.2 离线写，永不作在线热路径阻塞点）。
-- **周期增量对账（crash-safety 网）**：``reconcile_user_dim`` 经 cron 定时发布到
-  ``system/cron`` topic，由 jobs 订阅消费（低频，见 register_cron_job），批扫 + 批量 upsert。
-  当 ``LKM_PREFECT_ENABLED=true`` 时，本 handler 改为经 Prefect deployment 触发 flow
-  （DAG/重试/回填，``app/flows/user_dim.py``）；触发失败 **fail-open 回落直调**，保证对账不漏跑。
 """
 
 import importlib
@@ -27,7 +13,7 @@ import logging
 import uuid
 from typing import Any
 
-from auth.messaging import (
+from auth.bus.topics import (
     RKEY_ANALYTICS,
     RKEY_AUDIT_LOGIN_FAIL,
     RKEY_AUDIT_PERMISSION_CHANGE,

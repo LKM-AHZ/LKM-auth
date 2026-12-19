@@ -73,8 +73,8 @@ async def contact_verification(
         await channel.consume_code(db, body.contact, body.code, purpose)
     else:
         code, _ = await channel.create_verification(db, body.contact, purpose)
+        from auth.bus.topics import RKEY_SEND_CODE
         from auth.db.outbox import enqueue_outbox
-        from auth.messaging import RKEY_SEND_CODE
 
         queued = await enqueue_outbox(
             db,

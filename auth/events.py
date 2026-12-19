@@ -1,32 +1,4 @@
-"""auth 事件入队：User/Profile 快照失效（M3.A/A7）+ 审计事件（§5.2）。
-
-快照 ``user:snap:{id}`` 由 ``core.user_cache`` cache-through 承载，其内容同时依赖
-**User**(username/account_level/is_locked) 与 **Profile**(nickname/avatar/role) 两表。
-A6 的失效原语只做 ``del + epoch bump``（失效不写缓存值；读靠下一回 DB 回填）。
-
-A7 把「写后失效」接到这里：在每次真实变更加载点发出 outbox 事件，由 worker 消费后在
-redis 侧失效，保证下次 ``get_user_snapshot`` 拉到的是 DB 新值、陈旧缓存不复活。
-
-消费侧（``auth.tasks.py``）把三个 user.* routing key 都绑定到同一 ``invalidate_user_snap``
-handler：三种事件在快照语义上都只需失效该 user 的缓存，路由键仅作主题可观测性/审计粒度。
-``audit.*`` 两个键则由 ``record_audit_event`` 消费成指标与告警。
-
---- 投递方式：**一律自建业务库会话、独立提交**（``_enqueue_committed``）---
-
-这是 2026-09-26 真机验收修掉的核心缺陷。此前这些发射口把事件行 **join 到调用方传入的
-``db`` 会话**（"同事务入队"），但：
-
-``outbox_events`` 属**业务库**表，而 auth 侧请求持有的是 **auth 库**会话
-（``get_auth_session``；拆库后 users/profiles 唯属 auth 库）。把业务表行挂在 auth 库会话上，
-flush/commit 会打到 ``lkm_auth`` → ``relation "outbox_events" does not exist`` → **整个请求
-500**。实测触发点：已存在账号走注册入口（``_login_or_error`` → ``upgrade_to_normal`` →
-``notify_user_updated``）；它同时让 ``grant_*`` 与 ``audit.permission_change`` 在拆库拓扑下
-全线不可用。此前只在蓝绿/融合单库态侥幸成立，这正是该缺陷长期没暴露的原因。
-
-代价与取舍：事件不再与调用方事务同生共死（调用方回滚时会多出一条"落空"的失效事件）。
-本模块**全部发射点都在成功路径上**，故实际差异只是「回滚时多一次缓存失效」——失效本身
-幂等且便宜（del + epoch bump），远小于「整条链路 500」。同理，审计事件宁可多记一条，
-也不该让登录/授权主流程崩掉。
+"""auth 事件入队：User/Profile 快照失效+ 审计事件。
 """
 
 from __future__ import annotations
@@ -37,16 +9,16 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.config import settings
-from auth.db.outbox import enqueue_outbox
-from auth.db.session import new_session
-from auth.messaging import (
+from auth.bus.topics import (
     RKEY_AUDIT_LOGIN_FAIL,
     RKEY_AUDIT_PERMISSION_CHANGE,
     RKEY_USER_BANNED,
     RKEY_USER_SESSION_REVOKE,
     RKEY_USER_UPDATED,
 )
+from auth.config import settings
+from auth.db.outbox import enqueue_outbox
+from auth.db.session import new_session
 
 logger = logging.getLogger("lkm.auth.events")
 
