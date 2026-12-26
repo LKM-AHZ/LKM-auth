@@ -21,6 +21,10 @@ REQUIRED_PORTS: tuple[str, ...] = (
     "verify_keys",
     "content_stats",
     "points_writer",
+    "points_reader",
+    "account_reader",
+    "contribution_reader",
+    "contact_verification",
     "reports_writer",
     "notification_writer",
     "moderation_engine",
@@ -37,6 +41,7 @@ REQUIRED_PORTS: tuple[str, ...] = (
     "columns_api",
     "qa_read",
     "files_read",
+    "chat_access",
 )
 
 _impls: dict[str, Any] = {}
