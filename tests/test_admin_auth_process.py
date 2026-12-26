@@ -27,7 +27,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.admin_session import COOKIE_PATH, decode_admin_access
 from auth.models import TOTP, Profile, RefreshToken, User
-from auth.security import encrypt_secret, generate_totp_secret, hashpwd
+from auth.security import (
+    create_access_token,
+    encrypt_secret,
+    generate_totp_secret,
+    hashpwd,
+)
 
 
 async def _create_admin(
@@ -299,3 +304,121 @@ class TestAuthProcessAdmin2FA:
             "/api/v1/admin/auth/2fa", json={"code": "000000"}
         )
         assert bad.status_code != 200
+
+    async def should_login_with_front_bearer_and_totp(
+        self, auth_db: AsyncSession, auth_app_client: AsyncClient
+    ):
+        """前台管理员 bearer + TOTP → 免密码签发完整后台 cookie 会话（含 MFA 信任）。"""
+        admin = await _create_admin(auth_db, "adm_bearer")
+        secret = await _enable_totp(auth_db, "adm_bearer")
+        front = create_access_token(
+            user_id=admin.id,
+            account_level="admin",
+            role="super_admin",
+            token_version=admin.token_version,
+        )
+        resp = await auth_app_client.post(
+            "/api/v1/admin/auth/2fa",
+            json={"code": _totp_code_now(secret)},
+            headers={"Authorization": f"Bearer {front}"},
+        )
+        assert resp.status_code == 200
+        body: dict[str, Any] = resp.json()
+        assert body["code"] == 0
+        assert body["data"]["mfa_verified"] is True
+        assert body["data"]["account_level"] == "admin"
+
+        access = auth_app_client.cookies.get("admin_session")
+        assert access
+        payload = decode_admin_access(access)
+        assert payload["sub"] == str(admin.id)
+        assert payload["mfa"] is True
+        raw_refresh = auth_app_client.cookies.get("admin_refresh")
+        assert raw_refresh
+        stored = await auth_db.scalar(
+            select(RefreshToken).where(
+                RefreshToken.token_hash == hashlib.sha256(
+                    raw_refresh.encode()
+                ).hexdigest()
+            )
+        )
+        assert stored is not None
+        assert stored.kind == "admin"
+        assert stored.mfa_verified is True
+        assert stored.mfa_at is not None
+
+        refreshed = await auth_app_client.post("/api/v1/admin/auth/refresh")
+        assert refreshed.status_code == 200
+        access2 = auth_app_client.cookies.get("admin_session")
+        assert access2
+        assert decode_admin_access(access2)["mfa"] is True
+
+    async def should_reject_bearer_login_for_non_admin(
+        self,
+        auth_db: AsyncSession,
+        auth_app_client: AsyncClient,
+        auth_user_factory: Any,
+    ):
+        """普通用户的前台 bearer 不能换后台会话（无 admin 权限，也不该摸 TOTP）。"""
+        user = await auth_user_factory(
+            username="plain_bearer", account_level="normal", role="member"
+        )
+        resp = await auth_app_client.post(
+            "/api/v1/admin/auth/2fa",
+            json={"code": "000000"},
+            headers={"Authorization": f"Bearer {user.token}"},
+        )
+        assert resp.status_code == 403
+        assert auth_app_client.cookies.get("admin_session") is None
+
+    async def should_reject_bearer_login_with_bad_code(
+        self, auth_db: AsyncSession, auth_app_client: AsyncClient
+    ):
+        """前台管理员 bearer + 错 TOTP 不发任何后台 cookie。"""
+        admin = await _create_admin(auth_db, "adm_bearer_bad")
+        await _enable_totp(auth_db, "adm_bearer_bad")
+        front = create_access_token(
+            user_id=admin.id,
+            account_level="admin",
+            role="super_admin",
+            token_version=admin.token_version,
+        )
+        resp = await auth_app_client.post(
+            "/api/v1/admin/auth/2fa",
+            json={"code": "000000"},
+            headers={"Authorization": f"Bearer {front}"},
+        )
+        assert resp.status_code != 200
+        assert auth_app_client.cookies.get("admin_session") is None
+        assert auth_app_client.cookies.get("admin_refresh") is None
+
+    async def should_reject_2fa_without_cookie_or_bearer(
+        self, auth_app_client: AsyncClient
+    ):
+        resp = await auth_app_client.post(
+            "/api/v1/admin/auth/2fa", json={"code": "000000"}
+        )
+        assert resp.status_code == 403
+
+    async def should_fall_back_to_bearer_when_admin_cookie_stale(
+        self, auth_db: AsyncSession, auth_app_client: AsyncClient
+    ):
+        """浏览器残留的过期/伪造 admin cookie 不挡前台 bearer + TOTP 换票。"""
+        admin = await _create_admin(auth_db, "adm_stale_cookie")
+        secret = await _enable_totp(auth_db, "adm_stale_cookie")
+        front = create_access_token(
+            user_id=admin.id,
+            account_level="admin",
+            role="super_admin",
+            token_version=admin.token_version,
+        )
+        auth_app_client.cookies.set("admin_session", "stale-junk", path="/")
+        resp = await auth_app_client.post(
+            "/api/v1/admin/auth/2fa",
+            json={"code": _totp_code_now(secret)},
+            headers={"Authorization": f"Bearer {front}"},
+        )
+        assert resp.status_code == 200
+        set_cookie = ";".join(resp.headers.get_list("set-cookie"))
+        assert "admin_session=" in set_cookie
+        assert "admin_refresh=" in set_cookie

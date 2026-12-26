@@ -45,6 +45,7 @@ from auth.config import settings
 from auth.db.base import now_iso
 from auth.db.repo import consume_once, get_or_raise
 from auth.db.session import get_auth_session
+from auth.deps import _reject_oauth_token, _resolve_current_user
 from auth.err import BizError, CommonErr, resp_json
 from auth.errors import AuthErr
 from auth.limits import (
@@ -56,6 +57,7 @@ from auth.limits import (
     REFRESH_WINDOW_SECONDS,
 )
 from auth.models import RefreshToken, User
+from auth.ports.authz import _bearer_token
 from auth.rbac_roles import (
     KNOWN_ROLES,
     SSD_CONSTRAINTS,
@@ -620,17 +622,61 @@ async def admin_logout(
     return resp
 
 
+async def _require_admin_from_bearer(request: Request, db: AsyncSession) -> User:
+    """前台 bearer 会话管理员识别（无 admin cookie 时 TOTP 换票的凭证来源）。
+
+    复用前台本地裁决 ``_resolve_current_user``：撤销 / 锁定 / 准入 / token_version /
+    改密撤销全查，并拒绝第三方 (azp) 令牌。任何失败统一 FORBIDDEN，与后台 cookie 口径一致。
+    """
+    token = _bearer_token(request.headers.get("Authorization"))
+    if not token:
+        raise BizError(CommonErr.FORBIDDEN, "Not logged into admin panel")
+    try:
+        _reject_oauth_token(token)
+        cur = await _resolve_current_user(token, db)
+    except BizError:
+        raise BizError(CommonErr.FORBIDDEN, "Admin session invalid or expired") from None
+    if cur.account_level != "admin":
+        raise BizError(CommonErr.FORBIDDEN, "无后台访问权限")
+    user = await get_or_raise(db, User, AuthErr.USER_NOT_FOUND, User.id == cur.id)
+    await db.refresh(user, attribute_names=["profile"])
+    return user
+
+
 @router.post("/2fa")
 async def admin_verify_2fa(
     body: _AdminVerify2FARequest,
     request: Request,
     db: AsyncSession = Depends(get_auth_session),
 ) -> JSONResponse:
-    """危险操作 step-up（auth 库）：验证当前 admin 的 TOTP，通过后签带 2FA 信任的新 access cookie。
+    """二次验证：已有后台会话的 step-up / 前台管理员 bearer 换后台会话。
 
-    信任窗口 1 小时（MFA_TRUST_SECONDS），未通过不更新信任、仅抛 TOTP_CODE_INVALID
-    （经 verify_user_totp 内部 BizError）。
+    - 带 admin cookie：原 step-up 语义，只重签带 2FA 信任的 access cookie，不换 refresh。
+    - 无 admin cookie、带前台 bearer：校验前台管理员会话 + TOTP 后签发完整后台 cookie
+      会话（access + refresh，均带 2FA 信任），等价于免密码的后台登录。
+
+    信任窗口 1 小时（MFA_TRUST_SECONDS）；TOTP 失败经 verify_user_totp 内部 BizError 抛出。
     """
+    if _has_decodable_admin_cookie(request):
+        return await _step_up_admin_session(body, request, db)
+    return await _login_admin_with_front_bearer_totp(body, request, db)
+
+
+def _has_decodable_admin_cookie(request: Request) -> bool:
+    """当前请求是否带可解的 admin access cookie（过期/伪造的按缺失处理，走 bearer）。"""
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return False
+    try:
+        decode_admin_access(token)
+    except BizError:
+        return False
+    return True
+
+
+async def _step_up_admin_session(
+    body: _AdminVerify2FARequest, request: Request, db: AsyncSession
+) -> JSONResponse:
     # 识别当前 admin（auth 库裁决）：无效/非 admin → FORBIDDEN
     user = await _require_admin_from_cookie(request, db)
     raw_refresh = request.cookies.get(REFRESH_NAME)
@@ -680,4 +726,44 @@ async def admin_verify_2fa(
     _set_access_cookie(
         resp, access_token, max_age=_remaining_access_age(stored_refresh.expires_at)
     )
+    return resp
+
+
+async def _login_admin_with_front_bearer_totp(
+    body: _AdminVerify2FARequest, request: Request, db: AsyncSession
+) -> JSONResponse:
+    user = await _require_admin_from_bearer(request, db)
+    await verify_user_totp(db, user.id, body.code)
+    mfa_at = int(datetime.datetime.now(datetime.UTC).timestamp())
+    expires_at = now_iso() + datetime.timedelta(
+        days=settings.refresh_token_expire_days
+    )
+    raw_refresh = generate_refresh_token()
+    refresh_hash = hash_refresh_token(raw_refresh)
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=refresh_hash,
+            kind="admin",
+            mfa_verified=True,
+            mfa_at=datetime.datetime.fromtimestamp(mfa_at, tz=datetime.UTC),
+            expires_at=expires_at,
+            revoked_at=None,
+        )
+    )
+    await db.commit()
+
+    access_token = create_admin_access_token(
+        user,
+        mfa_verified=True,
+        mfa_at=mfa_at,
+        session_expires_at=expires_at,
+        refresh_token_hash=refresh_hash,
+    )
+    resp = resp_json(
+        CommonErr.OK,
+        data={**_admin_user_dict(user), "mfa_verified": True, "mfa_at": mfa_at},
+    )
+    _set_access_cookie(resp, access_token)
+    _set_refresh_cookie(resp, raw_refresh)
     return resp
