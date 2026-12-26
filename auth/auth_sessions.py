@@ -65,9 +65,7 @@ def _session_dict(
         "last_used_at": row.last_used_at,
         "expires_at": row.expires_at,
         "revoked_at": row.revoked_at,
-        "is_current": bool(
-            current_hash is not None and row.token_hash == current_hash
-        ),
+        "is_current": bool(current_hash is not None and row.token_hash == current_hash),
         "is_online": _is_online(row, now),
         "children_count": children_count,
         "category": "browser" if int(row.platform or 0) == 1 else "device",
@@ -76,9 +74,7 @@ def _session_dict(
 
 def _apply_type(stmt: Any, type_: int | None) -> Any:
     if type_ == 0:  # 登录会话（没有客户端绑定）
-        return stmt.where(
-            RefreshToken.client_id.is_(None), RefreshToken.kind != "api"
-        )
+        return stmt.where(RefreshToken.client_id.is_(None), RefreshToken.kind != "api")
     if type_ == 1:  # OAuth 授权码会话
         return stmt.where(RefreshToken.client_id.is_not(None))
     if type_ == 2:  # OIDC（当前无独立 kind，保留过滤语义）
@@ -210,7 +206,10 @@ def _device_key(row: RefreshToken) -> str:
 
 
 def _device_dict(
-    key: str, rows: list[RefreshToken], *, now: datetime.datetime,
+    key: str,
+    rows: list[RefreshToken],
+    *,
+    now: datetime.datetime,
     current_hash: str | None,
 ) -> dict[str, Any]:
     latest = rows[0]
@@ -257,9 +256,7 @@ async def list_devices(
             _base_query(user_id)
             .where(RefreshToken.parent_id.is_(None))
             .order_by(
-                func.coalesce(
-                    RefreshToken.last_used_at, RefreshToken.created_at
-                ).desc()
+                func.coalesce(RefreshToken.last_used_at, RefreshToken.created_at).desc()
             )
         )
     ).all()
@@ -278,9 +275,7 @@ async def list_devices(
     ], len(keys)
 
 
-async def revoke_session(
-    db: AsyncSession, user_id: uuid.UUID, session_id: str
-) -> bool:
+async def revoke_session(db: AsyncSession, user_id: uuid.UUID, session_id: str) -> bool:
     try:
         parsed = uuid.UUID(session_id)
     except ValueError:
@@ -347,9 +342,7 @@ async def _revoke_device_rows(
     return int(getattr(result, "rowcount", 0) or 0)
 
 
-async def revoke_device(
-    db: AsyncSession, user_id: uuid.UUID, device_id: str
-) -> int:
+async def revoke_device(db: AsyncSession, user_id: uuid.UUID, device_id: str) -> int:
     return await _revoke_device_rows(db, user_id, device_id)
 
 

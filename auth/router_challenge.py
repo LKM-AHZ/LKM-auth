@@ -108,9 +108,7 @@ async def submit_factor_route(
     )
 
 
-@router.post(
-    "/{challenge_id}/passkey/start", response_model=ApiResp[dict[str, Any]]
-)
+@router.post("/{challenge_id}/passkey/start", response_model=ApiResp[dict[str, Any]])
 @respond
 async def start_passkey_factor_route(
     challenge_id: uuid.UUID,
@@ -130,9 +128,7 @@ async def start_passkey_factor_route(
     return await challenge_service.prepare_passkey_factor(db, challenge)
 
 
-@router.post(
-    "/{challenge_id}/passkey/complete", response_model=ApiResp[dict[str, Any]]
-)
+@router.post("/{challenge_id}/passkey/complete", response_model=ApiResp[dict[str, Any]])
 @respond
 async def complete_passkey_factor_route(
     challenge_id: uuid.UUID,

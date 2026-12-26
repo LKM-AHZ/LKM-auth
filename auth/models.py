@@ -404,12 +404,8 @@ class OAuthState(UUIDPrimaryKeyMixin, AuthBase):
     # 桌面端（loopback）登录：回调不再把令牌吐给浏览器，而是重定向到
     # desktop_redirect 并带一次性 code；desktop_challenge 是客户端 PKCE
     # 承诺（verifier 的 SHA-256 hex），兑换时必须出示 verifier。
-    desktop_redirect: Mapped[str | None] = mapped_column(
-        String(2048), nullable=True
-    )
-    desktop_challenge: Mapped[str | None] = mapped_column(
-        String(128), nullable=True
-    )
+    desktop_redirect: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    desktop_challenge: Mapped[str | None] = mapped_column(String(128), nullable=True)
     consumed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     expires_at: Mapped[datetime.datetime] = mapped_column(UTCDateTime, nullable=False)
     created_at: Mapped[datetime.datetime] = mapped_column(
@@ -622,21 +618,13 @@ class AuthQrSession(UUIDPrimaryKeyMixin, AuthBase):
     )
 
     device_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    device_name: Mapped[str] = mapped_column(
-        String(128), nullable=False, default=""
-    )
+    device_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     platform: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    status: Mapped[str] = mapped_column(
-        String(16), nullable=False, default="pending"
-    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     user_code: Mapped[str] = mapped_column(String(16), nullable=False)
     user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
-    token_json: Mapped[dict[str, Any] | None] = mapped_column(
-        JSON, nullable=True
-    )
-    expires_at: Mapped[datetime.datetime] = mapped_column(
-        UTCDateTime, nullable=False
-    )
+    token_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    expires_at: Mapped[datetime.datetime] = mapped_column(UTCDateTime, nullable=False)
     approved_at: Mapped[datetime.datetime | None] = mapped_column(
         UTCDateTime, nullable=True
     )
@@ -702,6 +690,3 @@ class RolePermission(UUIDPrimaryKeyMixin, AuthBase):
     created_at: Mapped[datetime.datetime] = mapped_column(
         UTCDateTime, nullable=False, default=now_iso
     )
-
-
-

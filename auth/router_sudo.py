@@ -47,11 +47,7 @@ async def _load_sudo(
     db: AsyncSession, challenge_id: uuid.UUID, user_id: uuid.UUID
 ) -> AuthChallenge:
     challenge = await db.get(AuthChallenge, challenge_id)
-    if (
-        challenge is None
-        or challenge.purpose != "sudo"
-        or challenge.user_id != user_id
-    ):
+    if challenge is None or challenge.purpose != "sudo" or challenge.user_id != user_id:
         raise BizError(CommonErr.NOT_FOUND, "sudo challenge not found")
     if challenge.consumed or challenge.status != "pending":
         raise BizError(CommonErr.INVALID_INPUT, "sudo challenge closed")

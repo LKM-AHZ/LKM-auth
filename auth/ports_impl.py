@@ -25,7 +25,9 @@ class _AuthzImpl:
         from auth import seams as _seams
 
         user_id, payload, selected_roles = _deps.parse_access_claims(token)
-        kwargs = {"selected_roles": selected_roles} if selected_roles is not None else {}
+        kwargs = (
+            {"selected_roles": selected_roles} if selected_roles is not None else {}
+        )
         return await _seams.resolve_via_seam(
             user_id,
             int(payload.get("token_version", 0)),
@@ -85,9 +87,7 @@ class _SnapshotImpl:
 
         return await get_user_snapshot(db, user_id=user_id)
 
-    async def get_user_snapshot_by_username(
-        self, db: Any, *, username: str
-    ) -> Any:
+    async def get_user_snapshot_by_username(self, db: Any, *, username: str) -> Any:
         from auth.snapshot import get_user_snapshot_by_username
 
         return await get_user_snapshot_by_username(db, username=username)
@@ -328,23 +328,17 @@ class _VerifyKeysImpl:
 class _ChatIdentityImpl:
     """聊天身份读缝 + 封禁写缝（auth 库权威）。"""
 
-    async def search_users(
-        self, db: Any, query: str | None, *, limit: int = 20
-    ) -> Any:
+    async def search_users(self, db: Any, query: str | None, *, limit: int = 20) -> Any:
         from auth.chat_identity import search_users
 
         return await search_users(db, query, limit=limit)
 
-    async def profiles_by_chat_uids(
-        self, db: Any, chat_uids: list[str]
-    ) -> Any:
+    async def profiles_by_chat_uids(self, db: Any, chat_uids: list[str]) -> Any:
         from auth.chat_identity import profiles_by_chat_uids
 
         return await profiles_by_chat_uids(db, chat_uids)
 
-    async def profiles_by_user_ids(
-        self, db: Any, user_ids: list[uuid.UUID]
-    ) -> Any:
+    async def profiles_by_user_ids(self, db: Any, user_ids: list[uuid.UUID]) -> Any:
         from auth.chat_identity import profiles_by_user_ids
 
         return await profiles_by_user_ids(db, user_ids)
@@ -379,9 +373,7 @@ class _ChatIdentityImpl:
 
         return await clear_ban(db, user_id)
 
-    async def list_bans(
-        self, db: Any, *, offset: int = 0, limit: int = 50
-    ) -> Any:
+    async def list_bans(self, db: Any, *, offset: int = 0, limit: int = 50) -> Any:
         from auth.chat_identity import list_bans
 
         return await list_bans(db, offset=offset, limit=limit)
@@ -469,9 +461,7 @@ class _AuthSessionsImpl:
 
         return await revoke_other_sessions(db, user_id, keep_hash=keep_hash)
 
-    async def revoke_device(
-        self, db: Any, user_id: uuid.UUID, device_id: str
-    ) -> int:
+    async def revoke_device(self, db: Any, user_id: uuid.UUID, device_id: str) -> int:
         from auth.auth_sessions import revoke_device
 
         return await revoke_device(db, user_id, device_id)
@@ -505,9 +495,7 @@ class _AuthProfileImpl:
 
         return await set_active_badge(db, user_id, badge)
 
-    async def activate_account(
-        self, db: Any, user_id: uuid.UUID
-    ) -> Any:
+    async def activate_account(self, db: Any, user_id: uuid.UUID) -> Any:
         from auth.profile_store import activate_account
 
         return await activate_account(db, user_id)
@@ -540,9 +528,7 @@ class _OAuthStoreImpl:
 
         return await update_grant_scopes(db, user_id, client_id, scopes)
 
-    async def delete_grant(
-        self, db: Any, user_id: uuid.UUID, client_id: str
-    ) -> bool:
+    async def delete_grant(self, db: Any, user_id: uuid.UUID, client_id: str) -> bool:
         from auth.oauth_store import delete_grant
 
         return await delete_grant(db, user_id, client_id)

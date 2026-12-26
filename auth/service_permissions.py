@@ -24,9 +24,7 @@ from auth.repository import UserRepository, UserRoleRepository
 UNREGISTERED_PLATFORM_ROLE = "platform:member"
 
 
-async def permissions_of_roles(
-    db: DbSession, roles: Sequence[str]
-) -> tuple[str, ...]:
+async def permissions_of_roles(db: DbSession, roles: Sequence[str]) -> tuple[str, ...]:
     """Return the enabled permission points granted to any of ``roles``."""
     if not roles:
         return ()
@@ -109,9 +107,7 @@ async def resolve_platform_account(
         .first()
     )
     if account is None:
-        permissions = await permissions_of_roles(
-            db, (UNREGISTERED_PLATFORM_ROLE,)
-        )
+        permissions = await permissions_of_roles(db, (UNREGISTERED_PLATFORM_ROLE,))
         return {
             "registered": False,
             "status": "unregistered",
@@ -143,9 +139,7 @@ async def actor_has_permission(
     db: DbSession, *, actor_id: uuid.UUID, permission: str
 ) -> bool:
     """Whether a human actor currently holds ``permission`` in an active session."""
-    snapshot = await resolve_user_permissions(
-        db, user_id=actor_id, selected_roles=None
-    )
+    snapshot = await resolve_user_permissions(db, user_id=actor_id, selected_roles=None)
     granted = snapshot.get("permissions")
     return (
         snapshot.get("status") == "active"
@@ -154,9 +148,7 @@ async def actor_has_permission(
     )
 
 
-async def check_role_permission(
-    db: DbSession, *, role: str, permission: str
-) -> bool:
+async def check_role_permission(db: DbSession, *, role: str, permission: str) -> bool:
     """Whether ``role`` currently grants ``permission``."""
     row = (
         await db.execute(
@@ -175,13 +167,17 @@ async def set_role_permission(
 ) -> bool:
     """Create or toggle one grant; returns whether the stored state changed."""
     row = (
-        await db.execute(
-            select(RolePermission).where(
-                RolePermission.role_name == role,
-                RolePermission.permission == permission,
+        (
+            await db.execute(
+                select(RolePermission).where(
+                    RolePermission.role_name == role,
+                    RolePermission.permission == permission,
+                )
             )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     if row is None:
         db.add(RolePermission(role_name=role, permission=permission, enabled=enabled))
         await db.flush()

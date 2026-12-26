@@ -1,5 +1,4 @@
-"""user id 白名单位图的全量预热
-"""
+"""user id 白名单位图的全量预热"""
 
 from __future__ import annotations
 

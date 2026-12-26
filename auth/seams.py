@@ -227,7 +227,9 @@ async def list_admin_ids(db: Any) -> list[uuid.UUID]:
     try:
         return await user_http.fetch_admin_ids_via_seam()
     except user_http.UserHttpUnavailable as exc:
-        raise BizError(CommonErr.UNAVAILABLE, f"Admin list unavailable: {exc}") from None
+        raise BizError(
+            CommonErr.UNAVAILABLE, f"Admin list unavailable: {exc}"
+        ) from None
     except Exception as exc:
         raise BizError(CommonErr.UNAVAILABLE, f"Admin list unavailable: {exc}") from exc
 
@@ -261,10 +263,14 @@ async def record_audit_from_business(
             ip_address=ip_address,
         )
     except user_http.UserHttpUnavailable as exc:
-        raise BizError(CommonErr.UNAVAILABLE, f"Audit write unavailable: {exc}") from None
+        raise BizError(
+            CommonErr.UNAVAILABLE, f"Audit write unavailable: {exc}"
+        ) from None
     except Exception as exc:
         # 同 mint_bot_sso_ticket：非 HTTPError（InvalidURL 等）也要收口在 fail-closed 内。
-        raise BizError(CommonErr.UNAVAILABLE, f"Audit write unavailable: {exc}") from exc
+        raise BizError(
+            CommonErr.UNAVAILABLE, f"Audit write unavailable: {exc}"
+        ) from exc
 
 
 async def list_admission_users(db: Any, status: str) -> list[dict[str, Any]]:

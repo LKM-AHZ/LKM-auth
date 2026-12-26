@@ -178,9 +178,7 @@ async def authorize_user(
             getattr(user, "email", None) or getattr(user, "phone", None)
         ),
         "activated_at": (
-            activated_at.isoformat()
-            if isinstance(activated_at, _dt.datetime)
-            else None
+            activated_at.isoformat() if isinstance(activated_at, _dt.datetime) else None
         ),
     }
 

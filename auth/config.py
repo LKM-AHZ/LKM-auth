@@ -649,13 +649,9 @@ class Settings(BaseSettings):
             insecure.append("bot_internal_token(too short or placeholder)")
         # LiveKit 签名密钥：启用通话即必须达到 HS256 推荐强度。
         livekit_secret = reveal(self.livekit_api_secret)
-        if livekit_secret and (
-            len(livekit_secret) < 32 or _bad(livekit_secret)
-        ):
+        if livekit_secret and (len(livekit_secret) < 32 or _bad(livekit_secret)):
             insecure.append("livekit_api_secret(too short or placeholder)")
-        if self.livekit_url and not (
-            self.livekit_api_key and livekit_secret
-        ):
+        if self.livekit_url and not (self.livekit_api_key and livekit_secret):
             insecure.append(
                 "livekit_api_key/livekit_api_secret(required with livekit_url)"
             )
@@ -761,8 +757,10 @@ class Settings(BaseSettings):
 
         origin_host = _site_host(self.origin)
         rp_id = self.rp_id.strip().lower()
-        if origin_host and rp_id and not (
-            origin_host == rp_id or origin_host.endswith("." + rp_id)
+        if (
+            origin_host
+            and rp_id
+            and not (origin_host == rp_id or origin_host.endswith("." + rp_id))
         ):
             raise ValueError(
                 "LKM_RP_ID 必须是 LKM_ORIGIN 主机名的可注册域后缀，否则 WebAuthn 会拒绝"

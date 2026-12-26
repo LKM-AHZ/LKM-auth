@@ -300,7 +300,9 @@ async def verify_passkey_assertion(
 
     challenge = await _consume_challenge(db, challenge_id)
     if not challenge:
-        raise BizError(AuthErr.PASSKEY_VERIFICATION_FAILED, "Challenge expired or invalid")
+        raise BizError(
+            AuthErr.PASSKEY_VERIFICATION_FAILED, "Challenge expired or invalid"
+        )
 
     passkey = await get_or_raise(
         db,

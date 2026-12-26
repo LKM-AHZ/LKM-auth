@@ -1,5 +1,4 @@
-"""挑战-因子轮转的登录编排。
-"""
+"""挑战-因子轮转的登录编排。"""
 
 from __future__ import annotations
 
@@ -342,9 +341,7 @@ async def _advance(
     }
 
 
-async def _consume(
-    db: DbSession, challenge: AuthChallenge, *, status: str
-) -> None:
+async def _consume(db: DbSession, challenge: AuthChallenge, *, status: str) -> None:
     challenge.status = status
     challenge.consumed = True
     challenge.steps_left = []

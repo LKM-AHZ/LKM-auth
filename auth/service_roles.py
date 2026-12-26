@@ -24,9 +24,7 @@ from auth.service_permissions import permissions_of_roles
 _LEVELS: tuple[str, ...] = ("local", "normal", "admin")
 
 
-async def permissions_for_roles(
-    db: DbSession, roles: Sequence[str]
-) -> frozenset[str]:
+async def permissions_for_roles(db: DbSession, roles: Sequence[str]) -> frozenset[str]:
     """角色集合（含继承闭包）当前启用的权限点并集。"""
     return frozenset(await permissions_of_roles(db, role_closure(tuple(roles))))
 

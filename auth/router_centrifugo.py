@@ -38,8 +38,20 @@ async def connect_token(
     now = int(time.time())
     expiry = now + 300
     account_id = link.chat_uid
-    token = jwt.encode({"sub": str(cur.id), "iat": now, "exp": expiry,
-        "channels": [f"user:{cur.id}"], "info": {"account_id": account_id, "device_id": body.device_id}},
-        secret, algorithm="HS256")
-    return {"token": token, "account_id": account_id, "user_id": str(cur.id),
-            "expires_at": datetime.datetime.fromtimestamp(expiry, datetime.UTC).isoformat()}
+    token = jwt.encode(
+        {
+            "sub": str(cur.id),
+            "iat": now,
+            "exp": expiry,
+            "channels": [f"user:{cur.id}"],
+            "info": {"account_id": account_id, "device_id": body.device_id},
+        },
+        secret,
+        algorithm="HS256",
+    )
+    return {
+        "token": token,
+        "account_id": account_id,
+        "user_id": str(cur.id),
+        "expires_at": datetime.datetime.fromtimestamp(expiry, datetime.UTC).isoformat(),
+    }

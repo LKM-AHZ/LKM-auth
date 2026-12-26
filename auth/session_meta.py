@@ -154,7 +154,9 @@ def _location_from_headers(request: Request) -> dict[str, Any] | None:
     city = _short(request.headers.get("cf-ipcity"), 100)
     latitude = _float(request.headers.get("cf-iplatitude"))
     longitude = _float(request.headers.get("cf-iplongitude"))
-    if not any(value is not None for value in (country_code, city, latitude, longitude)):
+    if not any(
+        value is not None for value in (country_code, city, latitude, longitude)
+    ):
         return None
     return {
         "country_code": country_code,

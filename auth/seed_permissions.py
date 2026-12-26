@@ -37,8 +37,12 @@ async def seed_permission_grants(db: AsyncSession | None = None) -> int:
     try:
         if not rows:
             return 0
-        stmt = pg_insert(RolePermission).values(rows).on_conflict_do_nothing(
-            index_elements=[RolePermission.role_name, RolePermission.permission]
+        stmt = (
+            pg_insert(RolePermission)
+            .values(rows)
+            .on_conflict_do_nothing(
+                index_elements=[RolePermission.role_name, RolePermission.permission]
+            )
         )
         result = await db.execute(stmt)
         imported = max(getattr(result, "rowcount", 0) or 0, 0)

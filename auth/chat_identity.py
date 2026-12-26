@@ -113,8 +113,11 @@ async def ensure_chat_account(db: AsyncSession, user_id: uuid.UUID) -> ChatAccou
     link = await db.get(ChatAccountLink, user_id)
     if link is None:
         uid = f"usr{user_id.hex}"
-        await db.execute(insert(ChatAccountLink).values(user_id=user_id, chat_uid=uid)
-            .on_conflict_do_nothing(index_elements=[ChatAccountLink.user_id]))
+        await db.execute(
+            insert(ChatAccountLink)
+            .values(user_id=user_id, chat_uid=uid)
+            .on_conflict_do_nothing(index_elements=[ChatAccountLink.user_id])
+        )
         link = await db.get(ChatAccountLink, user_id)
     if link is None:
         raise RuntimeError("Chat identity allocation failed")
@@ -128,8 +131,19 @@ async def resolve_uids(
     ids = {user_id for user_id in user_ids if user_id}
     if not ids:
         return {}
-    active = list((await db.scalars(select(User.id).where(User.id.in_(ids),
-        User.is_locked.is_(False), User.admission_status == "active").order_by(User.id))).all())
+    active = list(
+        (
+            await db.scalars(
+                select(User.id)
+                .where(
+                    User.id.in_(ids),
+                    User.is_locked.is_(False),
+                    User.admission_status == "active",
+                )
+                .order_by(User.id)
+            )
+        ).all()
+    )
     for user_id in active:
         await ensure_chat_account(db, user_id)
     rows = (
@@ -191,9 +205,7 @@ async def list_bans(
     db: AsyncSession, *, offset: int = 0, limit: int = 50
 ) -> tuple[list[dict[str, Any]], int]:
     """后台封禁列表（含已到期行，便于审计/解封）。"""
-    total = int(
-        await db.scalar(select(func.count()).select_from(ChatBan)) or 0
-    )
+    total = int(await db.scalar(select(func.count()).select_from(ChatBan)) or 0)
     rows = (
         await db.execute(
             select(
@@ -222,8 +234,7 @@ async def list_bans(
                 "reason": row.reason,
                 "created_by": row.created_by,
                 "created_at": row.created_at,
-                "active": row.banned_until is None
-                or row.banned_until > now_iso(),
+                "active": row.banned_until is None or row.banned_until > now_iso(),
             }
             for row in rows
         ],

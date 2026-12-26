@@ -40,9 +40,7 @@ def _clamp_ttl(value: int) -> int:
 BOT_SSO_TTL_SECONDS = _clamp_ttl(settings.bot_sso_ttl_seconds)
 
 
-def mint_ticket(
-    *, sub: str, username: str, account_level: str
-) -> tuple[str, int]:
+def mint_ticket(*, sub: str, username: str, account_level: str) -> tuple[str, int]:
     """铸一张 bot 面板 SSO 票据，返回 ``(ticket, expires_in_seconds)``。
 
     ``account_level`` 不是管理员（:data:`BOT_SSO_ACCOUNT_LEVEL`）时直接抛 ``ValueError``

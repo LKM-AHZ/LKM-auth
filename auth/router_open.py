@@ -120,9 +120,7 @@ async def authorize_decision(
     )
     await service_open.upsert_grant(db, cur.id, client.client_id, scopes)
     return {
-        "redirectUri": service_open.redirect_with(
-            redirect_uri, code=code, state=state
-        )
+        "redirectUri": service_open.redirect_with(redirect_uri, code=code, state=state)
     }
 
 

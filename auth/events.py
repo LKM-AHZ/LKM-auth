@@ -1,5 +1,4 @@
-"""auth 事件入队：User/Profile 快照失效+ 审计事件。
-"""
+"""auth 事件入队：User/Profile 快照失效+ 审计事件。"""
 
 from __future__ import annotations
 

@@ -676,7 +676,9 @@ async def _require_admin_from_bearer(request: Request, db: AsyncSession) -> User
         _reject_oauth_token(token)
         cur = await _resolve_current_user(token, db)
     except BizError:
-        raise BizError(CommonErr.FORBIDDEN, "Admin session invalid or expired") from None
+        raise BizError(
+            CommonErr.FORBIDDEN, "Admin session invalid or expired"
+        ) from None
     if cur.account_level != "admin":
         raise BizError(CommonErr.FORBIDDEN, "无后台访问权限")
     user = await get_or_raise(db, User, AuthErr.USER_NOT_FOUND, User.id == cur.id)
@@ -776,9 +778,7 @@ async def _login_admin_with_front_bearer_totp(
     user = await _require_admin_from_bearer(request, db)
     await verify_user_totp(db, user.id, body.code)
     mfa_at = int(datetime.datetime.now(datetime.UTC).timestamp())
-    expires_at = now_iso() + datetime.timedelta(
-        days=settings.refresh_token_expire_days
-    )
+    expires_at = now_iso() + datetime.timedelta(days=settings.refresh_token_expire_days)
     raw_refresh = generate_refresh_token()
     refresh_hash = hash_refresh_token(raw_refresh)
     db.add(

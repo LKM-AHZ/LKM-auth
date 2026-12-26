@@ -88,18 +88,14 @@ async def _get_row(db: AsyncSession, qr_id: str) -> AuthQrSession:
 
 async def _get_by_code(db: AsyncSession, code: str) -> AuthQrSession:
     row = await db.scalar(
-        select(AuthQrSession).where(
-            AuthQrSession.user_code == code.strip().upper()
-        )
+        select(AuthQrSession).where(AuthQrSession.user_code == code.strip().upper())
     )
     if row is None:
         raise BizError(CommonErr.NOT_FOUND, "device code not found")
     return row
 
 
-async def _approve(
-    db: AsyncSession, row: AuthQrSession, cur: CurrentUser
-) -> None:
+async def _approve(db: AsyncSession, row: AuthQrSession, cur: CurrentUser) -> None:
     await _expire_if_stale(db, row)
     if row.status in {"approved", "declined", "expired"}:
         raise BizError(CommonErr.INVALID_INPUT, "qr login is closed")

@@ -127,17 +127,21 @@ async def exchange_code(
 ) -> tuple[uuid.UUID, list[str], uuid.UUID | None]:
     now = now_iso()
     row = (
-        await db.execute(
-            update(OAuthAuthCode)
-            .where(
-                OAuthAuthCode.code_hash == _hash_code(raw_code),
-                OAuthAuthCode.consumed_at.is_(None),
-                OAuthAuthCode.expires_at > now,
+        (
+            await db.execute(
+                update(OAuthAuthCode)
+                .where(
+                    OAuthAuthCode.code_hash == _hash_code(raw_code),
+                    OAuthAuthCode.consumed_at.is_(None),
+                    OAuthAuthCode.expires_at > now,
+                )
+                .values(consumed_at=now)
+                .returning(OAuthAuthCode)
             )
-            .values(consumed_at=now)
-            .returning(OAuthAuthCode)
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     if row is None:
         raise BizError(CommonErr.INVALID_INPUT, "invalid or expired code")
     if row.client_id != client.client_id or row.redirect_uri != redirect_uri:
@@ -286,9 +290,7 @@ async def current_session(
     )
 
 
-async def session_is_elevated(
-    db: AsyncSession, token_payload: dict[str, Any]
-) -> bool:
+async def session_is_elevated(db: AsyncSession, token_payload: dict[str, Any]) -> bool:
     row = await current_session(db, token_payload)
     return bool(row and row.sudo_until and row.sudo_until > now_iso())
 

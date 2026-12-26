@@ -73,8 +73,7 @@ async def _create_auth_all() -> None:
             )
         )
         for _ddl in (
-            "ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS "
-            "client_id VARCHAR(64)",
+            "ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS client_id VARCHAR(64)",
             "ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS scopes JSON",
             "ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS "
             "sudo_until TIMESTAMPTZ",
@@ -85,8 +84,7 @@ async def _create_auth_all() -> None:
             "device_id VARCHAR(128)",
             "ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS "
             "device_name VARCHAR(200)",
-            "ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS "
-            "label VARCHAR(200)",
+            "ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS label VARCHAR(200)",
             "ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS "
             "platform INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS "
@@ -103,12 +101,10 @@ async def _create_auth_all() -> None:
             "ON refresh_tokens (parent_id)",
             "ALTER TABLE oauth_auth_codes ADD COLUMN IF NOT EXISTS "
             "parent_session_id UUID",
-            "ALTER TABLE oauth_clients ADD COLUMN IF NOT EXISTS "
-            "picture_id UUID",
+            "ALTER TABLE oauth_clients ADD COLUMN IF NOT EXISTS picture_id UUID",
             "ALTER TABLE profiles ADD COLUMN IF NOT EXISTS active_badge JSON",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS "
-            "base_account_level VARCHAR(10)",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS base_account_level VARCHAR(10)",
         ):
             await conn.execute(sa.text(_ddl))
         await conn.execute(
@@ -214,9 +210,7 @@ async def _schema_revision() -> str | None:
 async def _verify_auth_schema_ready() -> None:
     """多副本模式：只确认 auth schema 已到 head，不执行任何 DDL。"""
     if not settings.use_alembic:
-        raise RuntimeError(
-            "LKM_MIGRATE_ON_START=false requires LKM_USE_ALEMBIC=true"
-        )
+        raise RuntimeError("LKM_MIGRATE_ON_START=false requires LKM_USE_ALEMBIC=true")
     revision = await _schema_revision()
     head = _alembic_head()
     if revision is None or head is None or revision != head:

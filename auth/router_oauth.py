@@ -170,9 +170,7 @@ async def github_bind_callback(
         )
     if redirect is None:
         return result
-    return RedirectResponse(
-        service_oauth.desktop_redirect_url(redirect, code="bound")
-    )
+    return RedirectResponse(service_oauth.desktop_redirect_url(redirect, code="bound"))
 
 
 @router.post("/desktop/exchange", response_model=ApiResp[AuthTokenData])

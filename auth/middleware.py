@@ -48,6 +48,7 @@ class MetricsPathTrustedHostMiddleware(TrustedHostMiddleware):
             return
         await super().__call__(scope, receive, send)
 
+
 # 入站 X-Request-ID 仅采纳单个安全字符集内的短值，避免歧义和日志/响应头膨胀。
 _MAX_REQUEST_ID_LEN = 128
 

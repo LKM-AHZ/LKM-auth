@@ -340,9 +340,7 @@ async def internal_session_revoke_others(
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, Any]:
     """撤销该用户除当前会话外的全部会话。"""
-    revoked = await sessions_mod.revoke_other_sessions(
-        db, user_id, keep_hash=keep_hash
-    )
+    revoked = await sessions_mod.revoke_other_sessions(db, user_id, keep_hash=keep_hash)
     return {"revoked": revoked}
 
 
@@ -375,9 +373,7 @@ async def internal_device_revoke_others(
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, Any]:
     """撤销除当前设备外的全部设备。"""
-    revoked = await sessions_mod.revoke_other_devices(
-        db, user_id, keep_hash=keep_hash
-    )
+    revoked = await sessions_mod.revoke_other_devices(db, user_id, keep_hash=keep_hash)
     return {"revoked": revoked}
 
 

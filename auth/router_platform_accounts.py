@@ -80,9 +80,7 @@ async def _require_actor(db: AsyncSession, actor_id: uuid.UUID) -> None:
 
 
 async def _require_user(db: AsyncSession, user_id: uuid.UUID) -> None:
-    exists = (
-        await db.execute(select(User.id).where(User.id == user_id))
-    ).first()
+    exists = (await db.execute(select(User.id).where(User.id == user_id))).first()
     if exists is None:
         raise BizError(CommonErr.INVALID_INPUT, "bound user does not exist")
 
@@ -141,11 +139,7 @@ async def list_platform_accounts(
         stmt = stmt.where(condition)
     total = (await db.execute(count_stmt)).scalar_one()
     rows = (
-        (
-            await db.execute(
-                stmt.offset((page - 1) * page_size).limit(page_size)
-            )
-        )
+        (await db.execute(stmt.offset((page - 1) * page_size).limit(page_size)))
         .scalars()
         .all()
     )
@@ -225,9 +219,7 @@ async def update_platform_account(
         "display_name": account.display_name,
         "role_name": account.role_name,
         "status": account.status,
-        "bound_user_id": str(account.bound_user_id)
-        if account.bound_user_id
-        else None,
+        "bound_user_id": str(account.bound_user_id) if account.bound_user_id else None,
     }
     for field, value in changes.items():
         setattr(account, field, value)

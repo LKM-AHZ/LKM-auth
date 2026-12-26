@@ -65,9 +65,7 @@ def normalize_desktop_redirect(raw: str | None) -> str | None:
     return value
 
 
-def normalize_desktop_challenge(
-    raw: str | None, redirect: str | None
-) -> str | None:
+def normalize_desktop_challenge(raw: str | None, redirect: str | None) -> str | None:
     """A desktop redirect requires the PKCE-style SHA-256 challenge, so a
     process that races the loopback port still cannot redeem the code."""
     if redirect is None:
@@ -92,9 +90,7 @@ def desktop_redirect_url(
         query["code"] = code
     if error is not None:
         query["error"] = error
-    return urlunsplit(
-        (parsed.scheme, parsed.netloc, parsed.path, urlencode(query), "")
-    )
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query), ""))
 
 
 async def peek_oauth_state(

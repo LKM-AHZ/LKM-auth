@@ -293,6 +293,7 @@ _LEVEL_ORDER = {"local": 0, "normal": 1, "admin": 2}
 
 def RequireLevel(min_level: str) -> Any:
     """auth 进程本地等级校验（get_current_user 走本地裁决，不经未绑定的端口）。"""
+
     async def checker(cur: CurrentUser = Depends(get_current_user)) -> CurrentUser:
         required = _LEVEL_ORDER.get(min_level)
         current = _LEVEL_ORDER.get(cur.account_level, 0)

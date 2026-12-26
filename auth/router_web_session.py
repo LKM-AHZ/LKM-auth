@@ -104,9 +104,7 @@ async def adopt_web_session(
         user_agent=request_ctx.user_agent,
         location=request_ctx.location,
     )
-    access_token, refresh_token = await issue_session_tokens(
-        db, user, context=context
-    )
+    access_token, refresh_token = await issue_session_tokens(db, user, context=context)
     # Sliding renewal: an active browser keeps the shared session alive.
     set_web_session_cookie(response, user)
     return {"access_token": access_token, "refresh_token": refresh_token}
