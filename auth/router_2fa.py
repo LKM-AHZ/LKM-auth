@@ -25,7 +25,7 @@ from auth.common import ApiResp
 from auth.db.base import expires_at, now_iso
 from auth.db.repo import consume_once, get_or_raise
 from auth.db.session import get_auth_session
-from auth.deps import CurrentUser, get_current_user
+from auth.deps import CurrentUser, RequireLevel, get_current_user
 from auth.err import BizError, respond
 from auth.errors import AuthErr
 from auth.limits import (
@@ -33,7 +33,6 @@ from auth.limits import (
     GLOBAL_VERIFY_WINDOW_SECONDS,
 )
 from auth.models import SetupTransaction, User
-from auth.ports.authz import RequireLevel
 from auth.schemas import (
     TOTPConfirmResponse,
     TOTPDisableRequest,

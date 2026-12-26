@@ -47,6 +47,7 @@ from auth.schemas import (
     UserRegLocal,
 )
 from auth.security import (
+    TEMP_SETUP_EXPIRE_SECONDS,
     create_access_token,
     create_temp_token,
     dummy_verify,
@@ -533,7 +534,9 @@ async def _check_admin_totp_required(
     totp = await TOTPRepository(db).get_by_user(user.id)
     if totp and totp.enabled:
         return None
-    setup_token = create_temp_token(user.id, purpose="setup")
+    setup_token = create_temp_token(
+        user.id, purpose="setup", expires_seconds=TEMP_SETUP_EXPIRE_SECONDS
+    )
     return {
         "access_token": None,
         "refresh_token": None,

@@ -127,10 +127,16 @@ def decode_access_token(token: str) -> dict[str, Any]:
 
 
 _TEMP_EXPIRE_SECONDS = 60
+# 管理员首次强制设置 TOTP 的临时令牌：与 SetupTransaction 的 10 分钟窗口对齐，
+# 留足扫码/录入验证器的时间（原共用 60 秒会在用户填码前就过期）。
+TEMP_SETUP_EXPIRE_SECONDS = 10 * 60
 
 
 def create_temp_token(
-    user_id: uuid.UUID, purpose: str = "2fa", txn_id: str | None = None
+    user_id: uuid.UUID,
+    purpose: str = "2fa",
+    txn_id: str | None = None,
+    expires_seconds: int = _TEMP_EXPIRE_SECONDS,
 ) -> str:
     now = int(time.time())
     payload: dict[str, Any] = {
@@ -141,7 +147,7 @@ def create_temp_token(
         # APISIX jwt-auth 靠该 claim 查消费者（见 jwt_keys.GATEWAY_KEY）：
         "key": jwt_keys.GATEWAY_KEY,
         "iat": now,
-        "exp": now + _TEMP_EXPIRE_SECONDS,
+        "exp": now + expires_seconds,
     }
     if txn_id:
         payload["txn_id"] = txn_id
