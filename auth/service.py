@@ -23,7 +23,11 @@ async def get_profile(db: DbSession, user_id: uuid.UUID) -> ProfileInfo:
     profile = await get_or_raise(
         db, Profile, AuthErr.USER_NOT_FOUND, Profile.user_id == user_id
     )
-    return ProfileInfo.model_validate(profile)
+    user = await db.get(User, user_id)
+    info = ProfileInfo.model_validate(profile)
+    if user is not None:
+        info.username = user.username
+    return info
 
 
 async def get_profile_by_username(db: DbSession, username: str) -> ProfileInfo:

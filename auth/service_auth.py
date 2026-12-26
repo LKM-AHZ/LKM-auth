@@ -302,12 +302,16 @@ async def _record_failed_attempt(db: DbSession, user: User) -> bool:
     return user.failed_login_attempts >= _FAIL_LOCK_THRESHOLD
 
 
+_USERNAME_MAX_LEN = 100
+
+
 async def ensure_unique_username(db: DbSession, base: str) -> str:
-    """在 base 上追加数字后缀直到用户名唯一。"""
+    """在 base 上追加数字后缀直到用户名唯一（超长时截断 base）。"""
     username = base
     suffix = 1
     while await UserRepository(db).username_exists(username):
-        username = f"{base}{suffix}"
+        tail = str(suffix)
+        username = f"{base[: _USERNAME_MAX_LEN - len(tail)]}{tail}"
         suffix += 1
     return username
 
@@ -338,13 +342,8 @@ async def create_user_with_profile(db: DbSession, **fields: Any) -> User:
 
 
 async def register_local(db: DbSession, info: UserRegLocal) -> dict[str, Any]:
-    """创建一个 ``local`` 账户，若已存在且密码正确则自动登录。"""
-    username = _normalize_username(info.username)
-    existing = await UserRepository(db).get_by_username_with_profile(username)
-    if existing:
-        await _login_or_error(db, existing, info.password)
-        return await _create_auth_response(db, existing)
-
+    """创建一个 ``local`` 账户；用户名已存在时自动追加数字后缀。"""
+    username = await ensure_unique_username(db, _normalize_username(info.username))
     user = await create_user_with_profile(
         db,
         username=username,
@@ -361,40 +360,6 @@ def handle_duplicate_user_error(exc: Exception) -> None:
     if is_integrity_error(exc):
         raise BizError(AuthErr.ALREADY_REGISTERED, "Account already exists") from exc
     raise
-
-
-async def _login_or_error(
-    db: DbSession,
-    user: User,
-    password_to_check: str,
-    *,
-    email: str | None = None,
-    phone: str | None = None,
-) -> User:
-    """已有账号时核对密码；正确则补全联系方式并升级为 ``normal``，供各注册入口复用。
-
-    密码缺失或不匹配时报 ``ALREADY_REGISTERED``，避免泄露已有账号信息。
-    该路径等于一次密码登录，故同样要过锁定门禁并计入失败计数：否则被锁（=封禁）账号
-    仍能经注册入口换 token，且可在此无限试密码而不触发 5 次锁定。
-    """
-    await _check_account_locked(user)
-    if not user.hashed_password or not await verifypwd(
-        password_to_check, user.hashed_password
-    ):
-        locked = await _record_failed_attempt(db, user)
-        if locked:
-            await log_audit(db, user.id, "account_locked", "5 failed login attempts")
-            await events.notify_user_banned(user.id)
-        raise BizError(
-            AuthErr.ALREADY_REGISTERED, "Account exists but password is incorrect"
-        )
-    if email and not user.email:
-        user.email = email
-    if phone and not user.phone:
-        user.phone = phone
-    await upgrade_to_normal(db, user)
-    await UserRepository(db).flush()
-    return user
 
 
 async def register_by_verify(
@@ -486,34 +451,47 @@ async def consume_pending_normal_registration(
 
     await PendingRegistrationRepository(db).update(pending, consumed=True)
 
-    # 检查重复 —— 如果已存在且密码正确则自动登录
+    # 已存在相同联系方式且密码正确则自动登录；仅用户名撞车则给新账号加数字后缀。
+    username = str(pending.username)
     existing = await UserRepository(db).find_by_identity(
-        username=str(pending.username),
+        username=username,
         email=str(pending.email) if pending.email else None,
         phone=str(pending.phone) if pending.phone else None,
     )
-    if existing:
-        hashed: str = existing.hashed_password
+    contact_match = (
+        existing
+        if existing is not None
+        and (
+            (pending.email is not None and str(pending.email) == existing.email)
+            or (pending.phone is not None and str(pending.phone) == existing.phone)
+        )
+        else None
+    )
+    if contact_match is not None:
+        hashed: str = contact_match.hashed_password
         pending_hashed: str = pending.hashed_password
         if not hashed or not await verifypwd(pending_hashed, hashed):
             raise BizError(
                 AuthErr.ALREADY_REGISTERED, "Account exists but password is incorrect"
             )
         # 将联系方式绑定到已有账户
-        if pending.email and not existing.email:
-            existing.email = pending.email
-        if pending.phone and not existing.phone:
-            existing.phone = pending.phone
-        await upgrade_to_normal(db, existing)
+        if pending.email and not contact_match.email:
+            contact_match.email = pending.email
+        if pending.phone and not contact_match.phone:
+            contact_match.phone = pending.phone
+        await upgrade_to_normal(db, contact_match)
         await UserRepository(db).flush()
         await log_audit(
-            db, existing.id, "register_normal", "auto-login via registration"
+            db, contact_match.id, "register_normal", "auto-login via registration"
         )
-        return await _create_auth_response(db, existing)
+        return await _create_auth_response(db, contact_match)
+
+    if existing is not None:
+        username = await ensure_unique_username(db, username)
 
     user = await create_user_with_profile(
         db,
-        username=str(pending.username),
+        username=username,
         email=str(pending.email) if pending.email else None,
         phone=str(pending.phone) if pending.phone else None,
         hashed_password=str(pending.hashed_password),

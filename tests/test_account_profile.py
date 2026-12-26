@@ -35,6 +35,8 @@ async def test_account_profile_round_trip(
         headers=headers,
     )
     assert saved.status_code == 200
+    assert saved.json()["data"]["username"] == "profile_admin"
+    assert saved.json()["data"]["nickname"] == "After"
     assert saved.json()["data"]["role"] == "super_admin"
     assert saved.json()["data"]["contact_links"] == [
         {"name": "Home", "icon": None, "url": "https://example.com"}
