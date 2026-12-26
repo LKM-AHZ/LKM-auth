@@ -107,6 +107,8 @@ async def _create_auth_all() -> None:
             "picture_id UUID",
             "ALTER TABLE profiles ADD COLUMN IF NOT EXISTS active_badge JSON",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS "
+            "base_account_level VARCHAR(10)",
         ):
             await conn.execute(sa.text(_ddl))
         await conn.execute(

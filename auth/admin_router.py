@@ -76,7 +76,14 @@ from auth.service_auth import (
     valid_refresh_token,
 )
 from auth.service_authz import authorize_user
-from auth.service_roles import list_user_roles, list_users_for_role, set_user_role
+from auth.service_roles import (
+    list_user_roles,
+    list_users_for_role,
+    permissions_for_roles,
+    role_grant_permissions,
+    set_user_role,
+    user_role_permissions,
+)
 from auth.service_verify import check_code_rate_limit
 from auth.token_revocation import block_payload_jti, is_jti_blocked
 
@@ -84,13 +91,36 @@ router = APIRouter(prefix="/admin/auth", tags=["admin-auth"])
 _LEGACY_COOKIE_PATH = f"/{settings.api_prefix.strip('/')}"
 
 
-async def _require_role_manager(request: Request, db: AsyncSession) -> User:
+async def _require_role_manager(
+    request: Request, db: AsyncSession
+) -> tuple[User, frozenset[str]]:
+    """任意后台管理员（过 2FA）可管理角色；返回其当前会话的权限点集合。"""
     actor = await _require_admin_from_cookie(request, db)
     if not _current_mfa_trust(request)[0]:
         raise BizError(CommonErr.MFA_REQUIRED)
-    if "admin:super_admin" not in await _active_cookie_roles(request, db, actor):
-        raise BizError(CommonErr.FORBIDDEN)
-    return actor
+    roles = await _active_cookie_roles(request, db, actor)
+    return actor, await permissions_for_roles(db, roles)
+
+
+async def _require_role_grantable(
+    db: AsyncSession, role_name: str, actor_perms: frozenset[str]
+) -> None:
+    """分配/撤销的角色权限必须不超过操作者自身权限。"""
+    if role_name not in KNOWN_ROLES:
+        raise BizError(CommonErr.INVALID_INPUT, "Unknown role")
+    if not await role_grant_permissions(db, role_name) <= actor_perms:
+        raise BizError(CommonErr.FORBIDDEN, "Role exceeds your permissions")
+
+
+async def _require_target_manageable(
+    db: AsyncSession, user_id: uuid.UUID, actor_perms: frozenset[str]
+) -> None:
+    """不能操作权限高于自己的目标用户。"""
+    target_perms = await user_role_permissions(db, user_id)
+    if target_perms is None:
+        raise BizError(CommonErr.NOT_FOUND)
+    if not target_perms <= actor_perms:
+        raise BizError(CommonErr.FORBIDDEN, "Target user exceeds your permissions")
 
 
 def _decode_admin_payload(request: Request) -> dict[str, Any]:
@@ -185,9 +215,14 @@ async def list_assignable_roles(
     request: Request,
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, list[str]]:
-    """可分配角色清单：固定词表 ``KNOWN_ROLES`` 的排序投影。"""
-    await _require_role_manager(request, db)
-    return {"roles": sorted(KNOWN_ROLES)}
+    """可分配角色清单：``KNOWN_ROLES`` 中权限不超过当前操作者的角色。"""
+    _, actor_perms = await _require_role_manager(request, db)
+    assignable = [
+        role
+        for role in sorted(KNOWN_ROLES)
+        if await role_grant_permissions(db, role) <= actor_perms
+    ]
+    return {"roles": assignable}
 
 
 @router.get("/users/{user_id}/roles")
@@ -196,7 +231,8 @@ async def read_user_roles(
     request: Request,
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, list[str]]:
-    await _require_role_manager(request, db)
+    _, actor_perms = await _require_role_manager(request, db)
+    await _require_target_manageable(db, user_id, actor_perms)
     direct = await list_user_roles(db, user_id)
     return {"roles": list(direct), "authorized_roles": list(role_closure(direct))}
 
@@ -209,7 +245,8 @@ async def read_role_users(
     offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, list[uuid.UUID]]:
-    await _require_role_manager(request, db)
+    _, actor_perms = await _require_role_manager(request, db)
+    await _require_role_grantable(db, role_name, actor_perms)
     return {
         "user_ids": await list_users_for_role(db, role_name, limit=limit, offset=offset)
     }
@@ -222,7 +259,9 @@ async def assign_user_role(
     request: Request,
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, bool]:
-    await _require_role_manager(request, db)
+    _, actor_perms = await _require_role_manager(request, db)
+    await _require_role_grantable(db, role_name, actor_perms)
+    await _require_target_manageable(db, user_id, actor_perms)
     return {"changed": await set_user_role(db, user_id, role_name, assigned=True)}
 
 
@@ -233,7 +272,9 @@ async def revoke_user_role(
     request: Request,
     db: AsyncSession = Depends(get_auth_session),
 ) -> dict[str, bool]:
-    await _require_role_manager(request, db)
+    _, actor_perms = await _require_role_manager(request, db)
+    await _require_role_grantable(db, role_name, actor_perms)
+    await _require_target_manageable(db, user_id, actor_perms)
     return {"changed": await set_user_role(db, user_id, role_name, assigned=False)}
 
 

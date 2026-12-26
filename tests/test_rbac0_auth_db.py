@@ -39,3 +39,31 @@ async def test_multiple_roles_flow_into_authorization(auth_db: DB, monkeypatch) 
     assert await set_user_role(auth_db, user.id, "normal:author", assigned=False)
     assert await list_user_roles(auth_db, user.id) == ("normal:member",)
     assert user.id not in await list_users_for_role(auth_db, "normal:author")
+
+
+async def test_cross_level_role_switches_level_and_reverts_on_revoke(
+    auth_db: DB, monkeypatch
+) -> None:
+    monkeypatch.setattr("auth.service_roles.events.notify_user_updated", AsyncMock())
+    monkeypatch.setattr(
+        "auth.service_roles.events.notify_audit_permission_change", AsyncMock()
+    )
+    user = User(username="rbac0_cross", hashed_password="test", account_level="normal")
+    auth_db.add(user)
+    await auth_db.flush()
+    auth_db.add(Profile(user_id=user.id, role="member"))
+    await auth_db.flush()
+
+    assert await set_user_role(auth_db, user.id, "admin:content_reviewer", assigned=True)
+    await auth_db.refresh(user)
+    assert user.account_level == "admin"
+    assert user.base_account_level == "normal"
+    assert "admin:content_reviewer" in await list_user_roles(auth_db, user.id)
+
+    assert await set_user_role(
+        auth_db, user.id, "admin:content_reviewer", assigned=False
+    )
+    await auth_db.refresh(user)
+    assert user.account_level == "normal"
+    assert user.base_account_level is None
+    assert await list_user_roles(auth_db, user.id) == ("normal:member",)

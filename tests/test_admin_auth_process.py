@@ -39,6 +39,12 @@ async def _create_admin(
     db: AsyncSession, username: str, password: str = "secret123456"
 ) -> User:
     """在 auth 独立库建一个管理员 User + super_admin Profile（账号 level=admin）。"""
+    return await _create_admin_with_role(db, username, "super_admin", password)
+
+
+async def _create_admin_with_role(
+    db: AsyncSession, username: str, role: str, password: str = "secret123456"
+) -> User:
     user = User(
         username=username,
         email=f"{username}@example.com",
@@ -47,7 +53,7 @@ async def _create_admin(
     )
     db.add(user)
     await db.flush()
-    db.add(Profile(user_id=user.id, role="super_admin", nickname=username))
+    db.add(Profile(user_id=user.id, role=role, nickname=username))
     await db.commit()
     await db.refresh(user)
     return user
@@ -279,6 +285,9 @@ class TestAuthProcessAdmin2FA:
         self, auth_db: AsyncSession, auth_app_client: AsyncClient
     ):
         """super_admin 过 2FA 后可读可分配角色清单。"""
+        from auth.seed_permissions import seed_permission_grants
+
+        await seed_permission_grants(auth_db)
         await _create_admin(auth_db, "adm_roles")
         assert (await _login(auth_app_client, "adm_roles")).status_code == 200
         secret = await _enable_totp(auth_db, "adm_roles")
@@ -422,3 +431,75 @@ class TestAuthProcessAdmin2FA:
         set_cookie = ";".join(resp.headers.get_list("set-cookie"))
         assert "admin_session=" in set_cookie
         assert "admin_refresh=" in set_cookie
+
+
+class TestAdminRoleGrantScope:
+    async def should_grant_subset_cross_level_and_revert(
+        self, auth_db: AsyncSession, auth_app_client: AsyncClient
+    ):
+        """任意管理员可分配 ≤ 自身权限的角色；跨层级切换并回退；禁止越权。"""
+        from auth.seed_permissions import seed_permission_grants
+
+        await seed_permission_grants(auth_db)
+        await _create_admin_with_role(auth_db, "adm_org", "org_member")
+        target = User(
+            username="grant_target", hashed_password="x", account_level="normal"
+        )
+        auth_db.add(target)
+        await auth_db.flush()
+        auth_db.add(Profile(user_id=target.id, role="member"))
+        higher = User(
+            username="grant_higher", hashed_password="x", account_level="admin"
+        )
+        auth_db.add(higher)
+        await auth_db.flush()
+        auth_db.add(Profile(user_id=higher.id, role="super_admin"))
+        await auth_db.flush()
+
+        assert (await _login(auth_app_client, "adm_org")).status_code == 200
+        secret = await _enable_totp(auth_db, "adm_org")
+        stepup = await auth_app_client.post(
+            "/api/v1/admin/auth/2fa", json={"code": _totp_code_now(secret)}
+        )
+        assert stepup.status_code == 200
+
+        resp = await auth_app_client.get("/api/v1/admin/auth/roles")
+        assert resp.status_code == 200
+        roles = resp.json()["roles"]
+        assert "admin:org_member" in roles
+        assert "normal:member" in roles
+        assert "admin:super_admin" not in roles
+        assert "normal:author" not in roles
+
+        # 等于自身权限可分配：normal 用户拿到 admin:org_member → 层级切到 admin
+        put_url = f"/api/v1/admin/auth/users/{target.id}/roles/admin:org_member"
+        resp = await auth_app_client.put(put_url)
+        assert resp.status_code == 200
+        assert resp.json()["changed"] is True
+        await auth_db.refresh(target)
+        assert target.account_level == "admin"
+        assert target.base_account_level == "normal"
+
+        # 撤销最后一个当前层级角色 → 回退原层级
+        resp = await auth_app_client.delete(put_url)
+        assert resp.status_code == 200
+        await auth_db.refresh(target)
+        assert target.account_level == "normal"
+        assert target.base_account_level is None
+
+        # 超过自身权限的角色拒绝
+        for role in ("admin:super_admin", "normal:author"):
+            resp = await auth_app_client.put(
+                f"/api/v1/admin/auth/users/{target.id}/roles/{role}"
+            )
+            assert resp.status_code == 403
+
+        # 权限高于自己的目标用户不可操作
+        resp = await auth_app_client.get(
+            f"/api/v1/admin/auth/users/{higher.id}/roles"
+        )
+        assert resp.status_code == 403
+        resp = await auth_app_client.put(
+            f"/api/v1/admin/auth/users/{higher.id}/roles/normal:member"
+        )
+        assert resp.status_code == 403

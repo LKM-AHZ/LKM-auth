@@ -470,6 +470,8 @@ class User(UUIDPrimaryKeyMixin, AuthBase):
     account_level: Mapped[str] = mapped_column(
         String(10), nullable=False, default="local"
     )
+    # 跨层级分配角色时记录被覆盖前的原层级，撤销最后一个该层级角色后回退到它。
+    base_account_level: Mapped[str | None] = mapped_column(String(10), nullable=True)
     is_locked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     locked_until: Mapped[datetime.datetime | None] = mapped_column(
         UTCDateTime, nullable=True
