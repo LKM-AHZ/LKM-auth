@@ -1,6 +1,6 @@
 """SDK 形状的 step-up（sudo）面：``/stargate/auth/*``。
 
-桌面共享提权组件（``solar_network_foundation`` 的 SudoPromptSheet）固定调用这些路径与
+桌面共享提权组件（``network_foundation`` 的 SudoPromptSheet）固定调用这些路径与
 裸 JSON 形状；成功后只把**当前会话**（refresh token 行）标记 ``sudo_until``，不换令牌。
 """
 

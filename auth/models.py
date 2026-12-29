@@ -605,7 +605,7 @@ class ChatBan(AuthBase):
 
 
 class AuthQrSession(UUIDPrimaryKeyMixin, AuthBase):
-    """扫码/设备码登录会话（Solar QR 登录兼容面）。
+    """扫码/设备码登录会话（旧平台 QR 登录兼容面）。
 
     新设备创建会话并轮询；已登录设备扫码后批准，批准时把签发的令牌暂存于此，
     新设备下次轮询一次性取走（``consumed_at`` 置位后清空令牌）。

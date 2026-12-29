@@ -208,7 +208,7 @@ async def issue_client_tokens(
     )
     return {
         "access_token": access,
-        # 旧 Solar 客户端读 ``token``；两把都带，迁移期兼容。
+        # 旧平台客户端读 ``token``；两把都带，迁移期兼容。
         "token": access,
         "refresh_token": refresh,
         "token_type": "Bearer",

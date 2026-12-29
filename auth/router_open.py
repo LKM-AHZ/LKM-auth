@@ -1,6 +1,6 @@
 """OAuth 第三方授权（授权码 + PKCE）与桌面 Connect 会话签发。
 
-裸 JSON（不是 ApiResp 信封）：桌面授权页与外部 OAuth 客户端都按旧 Solar 形状直读。
+裸 JSON（不是 ApiResp 信封）：桌面授权页与外部 OAuth 客户端都按旧平台形状直读。
 授权批准要求当前会话已 step-up 提权，未提权返回 403 ``AUTH_SUDO_REQUIRED`` 触发
 桌面共享提权流程。
 """

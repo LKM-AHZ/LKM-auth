@@ -1,4 +1,4 @@
-"""扫码 / 设备码登录（Solar QR 登录兼容面，裸 JSON）。
+"""扫码 / 设备码登录（旧平台 QR 登录兼容面，裸 JSON）。
 
 流程：新设备 ``POST /auth/qr`` 建会话并轮询 ``GET /auth/qr/{id}``；已登录设备
 ``POST /auth/qr/{id}/scan`` + ``/approve``，批准时调用统一的
